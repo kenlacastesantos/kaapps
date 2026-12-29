@@ -960,12 +960,12 @@
       firebase.initializeApp(firebaseConfig);
       const db = firebase.firestore();
 
-      // Hiwalay na Firestore collection para sa kaapps.vercel.app
+      // Hiwalay na collection para sa Wishing Tree ng kaapps.vercel.app
       // Structure:
-      //   kaapps_events/_active -> { activeSlug, babyName, updatedAt }
-      //   kaapps_events/{slug}/meta/main -> { babyName }
-      //   kaapps_events/{slug}/wishes/{wishId}
-      const EVENTS_COL = db.collection('kaapps_events');
+      //   kaapps_tree_events/_active -> { activeSlug, babyName, updatedAt }
+      //   kaapps_tree_events/{slug}/meta/main -> { babyName }
+      //   kaapps_tree_events/{slug}/wishes/{wishId}
+      const EVENTS_COL = db.collection('kaapps_tree_events');
       const ACTIVE_DOC = EVENTS_COL.doc('_active');
 
       const params = new URLSearchParams(window.location.search);
@@ -1033,7 +1033,7 @@
         }, () => {});
 
         unsubWishes = wishesColForSlug(slug).orderBy('createdAt', 'asc').onSnapshot((snap) => {
-          setLiveStatus('live', `Live: ${slug}`);
+          setLiveStatus('live', `Tree: ${slug}`);
           const next = [];
           let latestNew = null;
           snap.forEach(doc => {
@@ -1085,7 +1085,7 @@
 
           if (changedEvent) {
             bindEventListeners(nextSlug);
-            showToast(`✨ Bagong collection: kaapps_events/${nextSlug}`);
+            showToast(`✨ Bagong collection: kaapps_tree_events/${nextSlug}`);
           } else {
             showToast(`✅ Event name updated: ${cleanName}`);
           }
@@ -1482,7 +1482,7 @@
       document.getElementById('albumSaveBtn').addEventListener('click', saveKeepsake);
 
       document.getElementById('clearDemoBtn').addEventListener('click', async () => {
-        if (!confirm(`Delete all wishes in kaapps_events/${currentSlug}?`)) return;
+        if (!confirm(`Delete all wishes in kaapps_tree_events/${currentSlug}?`)) return;
         const snap = await wishesColForSlug(currentSlug).get();
         const batch = db.batch();
         snap.forEach(doc => batch.delete(doc.ref));
@@ -1499,7 +1499,7 @@
         if (e.key === 'Escape') ['addWishModal', 'readWishModal', 'albumModal', 'qrModal'].forEach(closeModal);
       });
 
-      // Listen to active event pointer inside kaapps_events
+      // Listen to active event pointer inside kaapps_tree_events
       ACTIVE_DOC.onSnapshot((doc) => {
         const slug = (doc.exists && doc.data().activeSlug) ? doc.data().activeSlug : 'baby-sofia';
         const name = (doc.exists && doc.data().babyName) ? doc.data().babyName : 'Baby Sofia';
