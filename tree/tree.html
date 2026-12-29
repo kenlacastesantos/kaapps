@@ -4,6 +4,8 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Wishing Tree — Mga Dasal at Hiling para kay Baby</title>
+  <!-- Real QR Code Library (scannable on phones) -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
   <!-- Firebase Compat SDKs (live sync for TV + guest phones) -->
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
@@ -47,7 +49,6 @@
       user-select: none;
     }
 
-    /* Enchanted Sunlit Halo */
     .sun-halo {
       position: fixed;
       inset: 0;
@@ -59,7 +60,6 @@
       z-index: 0;
     }
 
-    /* Drifting sunlight motes & petals canvas */
     #ambientCanvas {
       position: fixed;
       inset: 0;
@@ -69,7 +69,6 @@
       z-index: 10;
     }
 
-    /* Live Status Badge */
     .live-badge {
       position: fixed;
       top: 18px;
@@ -98,7 +97,24 @@
     .live-dot.live { background: #16a34a; box-shadow: 0 0 8px rgba(22, 163, 74, 0.7); }
     .live-dot.err { background: #dc2626; }
 
-    /* Header */
+    .back-home {
+      position: fixed;
+      top: 18px;
+      right: 20px;
+      z-index: 30;
+      text-decoration: none;
+      padding: 6px 13px;
+      border-radius: 999px;
+      background: rgba(255, 250, 244, 0.84);
+      border: 1px solid rgba(140, 98, 72, 0.2);
+      backdrop-filter: blur(8px);
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--ink);
+      box-shadow: 0 4px 14px rgba(90, 62, 50, 0.08);
+    }
+    .back-home:hover { background: rgba(255, 255, 255, 0.96); }
+
     .top-header {
       position: fixed;
       top: 0;
@@ -162,7 +178,6 @@
       border-bottom-color: #a15269;
     }
 
-    /* Main Tree Stage (16:9 friendly) */
     .stage-wrap {
       position: fixed;
       inset: 0;
@@ -175,8 +190,9 @@
 
     .tree-scene {
       position: relative;
-      width: min(100vw, 1380px);
-      height: min(92vh, 820px);
+      width: min(100vw, calc(92vh * (1200 / 720)), 1380px);
+      aspect-ratio: 1200 / 720;
+      height: auto;
       display: flex;
       align-items: flex-end;
       justify-content: center;
@@ -189,7 +205,6 @@
       overflow: visible;
     }
 
-    /* Subtle canopy breeze animation */
     .canopy-sway {
       transform-origin: 600px 440px;
       animation: breezeCanopy 9s ease-in-out infinite alternate;
@@ -210,7 +225,6 @@
       100% { transform: rotate(-0.6deg) translateX(-3px); }
     }
 
-    /* Layer holding interactive HTML hanging tags positioned on SVG anchor percentages */
     .ornaments-layer {
       position: absolute;
       inset: 0;
@@ -220,6 +234,8 @@
 
     .ornament {
       position: absolute;
+      --orn-scale: 1;
+      transform: translateX(-50%) scale(var(--orn-scale));
       transform-origin: top center;
       pointer-events: auto;
       cursor: pointer;
@@ -243,13 +259,13 @@
     }
 
     @keyframes popIn {
-      0% { opacity: 0; transform: translateX(-50%) scale(0.2) rotate(-14deg); }
-      100% { opacity: 1; transform: translateX(-50%) scale(1) rotate(0deg); }
+      0% { opacity: 0; transform: translateX(-50%) scale(calc(var(--orn-scale) * 0.2)) rotate(-14deg); }
+      100% { opacity: 1; transform: translateX(-50%) scale(var(--orn-scale)) rotate(0deg); }
     }
 
     @keyframes sway {
-      0% { transform: translateX(-50%) rotate(var(--ang-a, -3.5deg)); }
-      100% { transform: translateX(-50%) rotate(var(--ang-b, 3.5deg)); }
+      0% { transform: translateX(-50%) scale(var(--orn-scale)) rotate(var(--ang-a, -3.5deg)); }
+      100% { transform: translateX(-50%) scale(var(--orn-scale)) rotate(var(--ang-b, 3.5deg)); }
     }
 
     .string-line {
@@ -282,11 +298,7 @@
       position: relative;
     }
 
-    .tag-blossom .tag-icon {
-      font-size: 13px;
-      line-height: 1;
-      margin-bottom: 3px;
-    }
+    .tag-blossom .tag-icon { font-size: 13px; line-height: 1; margin-bottom: 3px; }
 
     .tag-ribbon {
       width: 68px;
@@ -340,7 +352,6 @@
       white-space: nowrap;
     }
 
-    /* Primary Add Wish CTA & Floating Toolbar */
     .left-cta {
       position: fixed;
       bottom: 20px;
@@ -373,10 +384,6 @@
       transform: translateY(-2px);
       filter: brightness(1.04);
       box-shadow: 0 12px 28px rgba(190, 92, 120, 0.45);
-    }
-
-    .btn-primary:active {
-      transform: translateY(0) scale(0.98);
     }
 
     .wish-pill {
@@ -424,9 +431,8 @@
     }
 
     .tool-btn:hover { background: rgba(230, 184, 92, 0.22); }
-    .tool-btn:active { transform: scale(0.96); }
+    .tool-btn.active { background: rgba(226, 143, 163, 0.24); color: #873e55; }
 
-    /* Toast */
     .toast {
       position: fixed;
       top: 112px;
@@ -450,7 +456,6 @@
       transform: translateX(-50%) translateY(0);
     }
 
-    /* Modals */
     .modal-backdrop {
       position: fixed;
       inset: 0;
@@ -610,7 +615,7 @@
     .album-sender { font-size: 12.5px; font-weight: 700; color: #8b475c; }
     .album-tag { font-size: 10px; text-transform: uppercase; letter-spacing: 0.08em; color: #806868; }
 
-    .qr-box { background: #fff; padding: 16px; border-radius: 18px; border: 1px solid #ebd8cc; display: inline-flex; margin: 8px 0 12px; }
+    .qr-box { background: #fff; padding: 16px; border-radius: 18px; border: 1px solid #ebd8cc; display: inline-flex; justify-content: center; align-items: center; margin: 8px 0 12px; }
     .qr-url { font-size: 11px; color: var(--ink-soft); word-break: break-all; background: #f8eee7; padding: 6px 10px; border-radius: 8px; margin-top: 6px; }
 
     .burst-petal {
@@ -627,7 +632,6 @@
       100% { transform: translate(var(--dx), var(--dy)) scale(0.3) rotate(var(--rot)); opacity: 0; }
     }
 
-    /* Guest phone mode (?mode=guest) */
     #guestView {
       display: none;
       position: relative;
@@ -641,7 +645,8 @@
     body.guest-mode .stage-wrap,
     body.guest-mode .left-cta,
     body.guest-mode .toolbar,
-    body.guest-mode .live-badge { display: none; }
+    body.guest-mode .live-badge,
+    body.guest-mode .back-home { display: none; }
     body.guest-mode #guestView { display: block; }
 
     .guest-card {
@@ -657,12 +662,11 @@
     @media (max-width: 760px) {
       .toolbar .label { display: none; }
       .left-cta { bottom: 14px; left: 12px; }
-      .toolbar { bottom: 14px; right: 12px; }
+      .toolbar { bottom: 14px; right: 12px; flex-wrap: wrap; max-width: calc(100vw - 135px); border-radius: 20px; }
       .wish-pill { display: none; }
       .btn-primary { padding: 10px 16px; font-size: 13px; }
-      .tag-blossom { width: 68px; padding: 7px 5px; }
-      .tag-ribbon { width: 58px; }
-      .tag-leaf { width: 64px; }
+      .ornament { --orn-scale: 0.62; }
+      .string-line { height: 18px; }
     }
   </style>
 </head>
@@ -675,7 +679,8 @@
     <span id="liveText">Syncing...</span>
   </div>
 
-  <!-- Header -->
+  <a class="back-home" href="../index.html">← Welcome</a>
+
   <header class="top-header">
     <div class="badge">🌸 Binyag &amp; Blessing</div>
     <h1 class="title">Wishing Tree</h1>
@@ -685,7 +690,6 @@
     </p>
   </header>
 
-  <!-- Main Illustrated Wishing Tree Stage -->
   <main class="stage-wrap">
     <div class="tree-scene" id="treeScene">
       <svg class="tree-svg" viewBox="0 0 1200 720" preserveAspectRatio="xMidYMax meet" xmlns="http://www.w3.org/2000/svg">
@@ -788,7 +792,6 @@
     </div>
   </main>
 
-  <!-- Guest Mobile Submission View (?mode=guest) -->
   <section id="guestView">
     <div class="guest-card">
       <p class="modal-eyebrow" style="text-align:center;">🌸 Binyag &amp; Blessing</p>
@@ -804,11 +807,14 @@
         <div class="form-group">
           <label for="gSenderRole">Relationship Tag *</label>
           <select id="gSenderRole" class="form-control">
+            <option value="Mommy">Mommy</option>
+            <option value="Daddy">Daddy</option>
             <option value="Ninang">Ninang (Godmother)</option>
             <option value="Ninong">Ninong (Godfather)</option>
-            <option value="Lolo & Lola">Lolo &amp; Lola</option>
-            <option value="Tita & Tito">Tita &amp; Tito</option>
-            <option value="Parents">Parents</option>
+            <option value="Lola">Lola</option>
+            <option value="Lolo">Lolo</option>
+            <option value="Tita">Tita</option>
+            <option value="Tito">Tito</option>
             <option value="Family">Family</option>
             <option value="Friend">Friend</option>
           </select>
@@ -835,14 +841,14 @@
     </div>
   </section>
 
-  <!-- Bottom Left Primary CTA -->
   <div class="left-cta">
     <button class="btn-primary" id="openAddWishBtn"><span>+ Magdagdag ng Wish</span></button>
     <div class="wish-pill"><span id="wishCount">0</span> wishes hanging</div>
   </div>
 
-  <!-- Bottom Right Floating Toolbar -->
   <nav class="toolbar" aria-label="Wishing Tree controls">
+    <button class="tool-btn" id="musicToggleBtn" title="Play / Pause Background Music"><span>🎵</span><span class="label">Music</span></button>
+    <button class="tool-btn" id="musicNextBtn" title="Next Track"><span>⏭</span><span class="label">Next</span></button>
     <button class="tool-btn" id="openQrBtn" title="Show QR Code"><span>📱</span><span class="label">Show QR</span></button>
     <button class="tool-btn" id="openAlbumBtn" title="View All Wishes"><span>📖</span><span class="label">All Wishes</span></button>
     <button class="tool-btn" id="saveKeepsakeBtn" title="Download Printable Keepsake"><span>💾</span><span class="label">Save Keepsake</span></button>
@@ -851,7 +857,6 @@
 
   <div class="toast" id="toast">Wish added!</div>
 
-  <!-- MODAL 1: Add a Wish -->
   <div class="modal-backdrop" id="addWishModal">
     <div class="modal-card">
       <button class="modal-close" data-close="addWishModal">✕</button>
@@ -865,11 +870,14 @@
         <div class="form-group">
           <label for="senderRole">Relationship Tag *</label>
           <select id="senderRole" class="form-control">
+            <option value="Mommy">Mommy</option>
+            <option value="Daddy">Daddy</option>
             <option value="Ninang">Ninang (Godmother)</option>
             <option value="Ninong">Ninong (Godfather)</option>
-            <option value="Lolo & Lola">Lolo &amp; Lola</option>
-            <option value="Tita & Tito">Tita &amp; Tito</option>
-            <option value="Parents">Parents</option>
+            <option value="Lola">Lola</option>
+            <option value="Lolo">Lolo</option>
+            <option value="Tita">Tita</option>
+            <option value="Tito">Tito</option>
             <option value="Family">Family</option>
             <option value="Friend">Friend</option>
           </select>
@@ -891,7 +899,6 @@
     </div>
   </div>
 
-  <!-- MODAL 2: Keepsake Reader Modal -->
   <div class="modal-backdrop" id="readWishModal">
     <div class="modal-card reader-card">
       <button class="modal-close" data-close="readWishModal">✕</button>
@@ -900,10 +907,12 @@
       <div class="reader-divider"></div>
       <div class="reader-sender" id="readerSender">Sender</div>
       <div class="reader-role" id="readerRole">Role</div>
+      <div style="margin-top:20px;">
+        <button type="button" class="btn-soft btn-danger" id="readerDeleteBtn">🗑️ Delete Wish</button>
+      </div>
     </div>
   </div>
 
-  <!-- MODAL 3: All Wishes Album + Clear Demo -->
   <div class="modal-backdrop" id="albumModal">
     <div class="modal-card wide">
       <button class="modal-close" data-close="albumModal">✕</button>
@@ -921,7 +930,6 @@
     </div>
   </div>
 
-  <!-- MODAL 4: Guest QR Code -->
   <div class="modal-backdrop" id="qrModal">
     <div class="modal-card" style="text-align:center; max-width:380px;">
       <button class="modal-close" data-close="qrModal">✕</button>
@@ -931,7 +939,7 @@
         Scan this code to open the mobile wish form for Baby! 🌸
       </p>
       <div class="qr-box">
-        <canvas id="qrCanvas" width="210" height="210" aria-label="QR Code"></canvas>
+        <div id="qrCodeRender" aria-label="QR Code"></div>
       </div>
       <div class="qr-url" id="qrUrlText"></div>
       <button type="button" class="btn-soft" id="copyGuestLinkBtn" style="margin-top:10px;">Copy Guest Link</button>
@@ -972,6 +980,7 @@
       let firstLoad = true;
       let selectedStyle = 'blossom';
       let guestStyle = 'blossom';
+      let activeReaderId = null;
 
       const ornamentsLayer = document.getElementById('ornamentsLayer');
       const wishCountEl = document.getElementById('wishCount');
@@ -980,6 +989,86 @@
       const toastEl = document.getElementById('toast');
       const liveDot = document.getElementById('liveDot');
       const liveText = document.getElementById('liveText');
+
+      // --- Background Music Player (./music/playlist.json) ---
+      const MUSIC_BASE = './music/';
+      const bgAudio = new Audio();
+      bgAudio.preload = 'auto';
+      bgAudio.volume = 0.35;
+
+      let playlist = [];
+      let trackIdx = 0;
+      let musicPlaying = false;
+
+      const musicToggleBtn = document.getElementById('musicToggleBtn');
+      const musicNextBtn = document.getElementById('musicNextBtn');
+
+      function updateMusicUi() {
+        if (!musicToggleBtn) return;
+        const iconEl = musicToggleBtn.querySelector('span:first-child');
+        const labelEl = musicToggleBtn.querySelector('.label');
+        musicToggleBtn.classList.toggle('active', musicPlaying);
+        if (iconEl) iconEl.textContent = musicPlaying ? '🔊' : '🎵';
+        if (labelEl) labelEl.textContent = musicPlaying ? 'Music On' : 'Music';
+      }
+
+      async function loadPlaylist() {
+        try {
+          const res = await fetch(`${MUSIC_BASE}playlist.json`, { cache: 'no-store' });
+          if (!res.ok) return;
+          const list = await res.json();
+          if (Array.isArray(list) && list.length) {
+            playlist = list.map((f) => (f.startsWith('http') || f.startsWith('./') ? f : `${MUSIC_BASE}${encodeURIComponent(f)}`));
+          }
+        } catch (e) {}
+      }
+
+      async function playTrack(idx, notify = false) {
+        if (!playlist.length) await loadPlaylist();
+        if (!playlist.length) {
+          if (notify) showToast('Walang nahanap na audio sa ./music/playlist.json');
+          return;
+        }
+        trackIdx = ((idx % playlist.length) + playlist.length) % playlist.length;
+        bgAudio.src = playlist[trackIdx];
+        try {
+          await bgAudio.play();
+          musicPlaying = true;
+          updateMusicUi();
+          if (notify) {
+            const name = decodeURIComponent(playlist[trackIdx].split('/').pop());
+            showToast(`🎵 Playing: ${name}`);
+          }
+        } catch (e) {
+          musicPlaying = false;
+          updateMusicUi();
+          if (notify) showToast('I-click ulit ang Music para i-enable ang audio.');
+        }
+      }
+
+      bgAudio.addEventListener('ended', () => playTrack(trackIdx + 1, false));
+      bgAudio.addEventListener('error', () => {
+        if (playlist.length > 1 && musicPlaying) playTrack(trackIdx + 1, false);
+      });
+
+      musicToggleBtn?.addEventListener('click', () => {
+        if (musicPlaying) {
+          bgAudio.pause();
+          musicPlaying = false;
+          updateMusicUi();
+          showToast('🔇 Background music paused');
+        } else if (!bgAudio.src) {
+          playTrack(trackIdx, true);
+        } else {
+          bgAudio.play().then(() => {
+            musicPlaying = true;
+            updateMusicUi();
+            showToast('🔊 Background music playing');
+          }).catch(() => playTrack(trackIdx, true));
+        }
+      });
+
+      musicNextBtn?.addEventListener('click', () => playTrack(trackIdx + 1, true));
 
       function setLiveStatus(state, text) {
         liveDot.className = 'live-dot ' + state;
@@ -991,12 +1080,13 @@
       }
 
       function getGuestUrl() {
-        const u = new URL(window.location.href);
-        u.search = '?mode=guest';
-        return u.toString();
+        const origin = window.location.origin;
+        if (origin && origin.startsWith('http')) {
+          return `${origin}/ksapps/tree/tree.html?mode=guest`;
+        }
+        return 'https://karinaatisha.vercel.app/ksapps/tree/tree.html?mode=guest';
       }
 
-      // Editable Baby Name (synced to Firestore)
       babyNameEl.addEventListener('click', () => {
         const current = babyNameEl.textContent.trim();
         const input = document.createElement('input');
@@ -1121,14 +1211,18 @@
       }
 
       function openModal(id) { document.getElementById(id).classList.add('open'); }
-      function closeModal(id) { document.getElementById(id).classList.remove('open'); }
+      function closeModal(id) {
+        document.getElementById(id).classList.remove('open');
+        if (id === 'readWishModal') activeReaderId = null;
+      }
 
       document.querySelectorAll('[data-close]').forEach(btn => btn.addEventListener('click', () => closeModal(btn.dataset.close)));
       document.querySelectorAll('.modal-backdrop').forEach(bd => bd.addEventListener('click', (e) => {
-        if (e.target === bd) bd.classList.remove('open');
+        if (e.target === bd) closeModal(bd.id);
       }));
 
       function openReader(wish) {
+        activeReaderId = wish.id;
         const badgeMap = { blossom: '🌸', ribbon: '🎀', leaf: '🍃' };
         document.getElementById('readerBadge').textContent = badgeMap[wish.style] || '🌸';
         document.getElementById('readerMessage').textContent = `“${wish.message}”`;
@@ -1136,6 +1230,27 @@
         document.getElementById('readerRole').textContent = wish.role || 'Guest';
         openModal('readWishModal');
       }
+
+      async function deleteWish(id, sender = 'this wish') {
+        if (!id) return;
+        if (!confirm(`Delete wish mula kay ${sender}?`)) return;
+        try {
+          await WISHES_COL.doc(id).delete();
+          if (activeReaderId === id) {
+            activeReaderId = null;
+            closeModal('readWishModal');
+          }
+          showToast('🗑️ Wish deleted.');
+        } catch (err) {
+          console.error(err);
+          showToast('Hindi na-delete — i-check ang Firestore rules.');
+        }
+      }
+
+      document.getElementById('readerDeleteBtn').addEventListener('click', () => {
+        const current = wishes.find(w => w.id === activeReaderId);
+        deleteWish(activeReaderId, current?.sender || 'this wish');
+      });
 
       function renderAlbum() {
         const grid = document.getElementById('albumGrid');
@@ -1147,8 +1262,21 @@
         [...wishes].reverse().forEach(w => {
           const card = document.createElement('div');
           card.className = 'album-item';
-          card.innerHTML = `<p>“${escapeHtml(w.message)}”</p><div class="album-meta"><span class="album-sender">${escapeHtml(w.sender)}</span><span class="album-tag">${escapeHtml(w.role || 'Guest')}</span></div>`;
+          card.innerHTML = `
+            <p>“${escapeHtml(w.message)}”</p>
+            <div class="album-meta">
+              <div>
+                <div class="album-sender">${escapeHtml(w.sender)}</div>
+                <div class="album-tag">${escapeHtml(w.role || 'Guest')}</div>
+              </div>
+              <button type="button" class="btn-soft btn-danger del-wish-btn">Delete</button>
+            </div>
+          `;
           card.addEventListener('click', () => openReader(w));
+          card.querySelector('.del-wish-btn').addEventListener('click', (e) => {
+            e.stopPropagation();
+            deleteWish(w.id, w.sender);
+          });
           grid.appendChild(card);
         });
       }
@@ -1215,36 +1343,29 @@
         showToast('💾 Printable keepsake saved!');
       }
 
-      function drawOfflineQr(canvas, text) {
-        const ctx = canvas.getContext('2d');
-        const size = canvas.width, modules = 25, cell = size / modules;
-        ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, size, size);
-        ctx.fillStyle = '#3c2f2f';
-        function finder(ox, oy) {
-          for (let r = 0; r < 7; r++) for (let c = 0; c < 7; c++) {
-            if (r === 0 || r === 6 || c === 0 || c === 6 || (r >= 2 && r <= 4 && c >= 2 && c <= 4)) {
-              ctx.fillRect((ox + c) * cell, (oy + r) * cell, cell + 0.3, cell + 0.3);
-            }
-          }
-        }
-        finder(1, 1); finder(modules - 8, 1); finder(1, modules - 8);
-        let seed = 2166136261;
-        for (let i = 0; i < text.length; i++) { seed ^= text.charCodeAt(i); seed = Math.imul(seed, 16777619); }
-        const nextBit = () => { seed ^= seed << 13; seed ^= seed >>> 17; seed ^= seed << 5; return (seed >>> 0) % 10 > 4; };
-        for (let r = 1; r < modules - 1; r++) for (let c = 1; c < modules - 1; c++) {
-          if ((r < 9 && c < 9) || (r < 9 && c >= modules - 9) || (r >= modules - 9 && c < 9)) continue;
-          if (nextBit()) ctx.fillRect(c * cell, r * cell, cell + 0.3, cell + 0.3);
-        }
-      }
-
       document.getElementById('openAddWishBtn').addEventListener('click', () => openModal('addWishModal'));
       document.getElementById('openAlbumBtn').addEventListener('click', () => { renderAlbum(); openModal('albumModal'); });
+
       document.getElementById('openQrBtn').addEventListener('click', () => {
         const url = getGuestUrl();
         document.getElementById('qrUrlText').textContent = url;
-        drawOfflineQr(document.getElementById('qrCanvas'), url);
+        const box = document.getElementById('qrCodeRender');
+        box.innerHTML = '';
+        if (typeof QRCode === 'function') {
+          new QRCode(box, {
+            text: url,
+            width: 210,
+            height: 210,
+            colorDark: '#3c2f2f',
+            colorLight: '#ffffff',
+            correctLevel: QRCode.CorrectLevel.M
+          });
+        } else {
+          box.innerHTML = '<p style="font-size:12px;color:#9c384b;margin:0;">QR library failed to load. Share the link below.</p>';
+        }
         openModal('qrModal');
       });
+
       document.getElementById('copyGuestLinkBtn').addEventListener('click', () => {
         navigator.clipboard?.writeText(getGuestUrl()).then(() => showToast('Guest link copied!'));
       });
@@ -1269,7 +1390,6 @@
         if (e.key === 'Escape') ['addWishModal', 'readWishModal', 'albumModal', 'qrModal'].forEach(closeModal);
       });
 
-      // Firestore real-time sync
       SETTINGS_DOC.onSnapshot((doc) => {
         if (doc.exists && doc.data().babyName) {
           babyNameEl.textContent = doc.data().babyName;
@@ -1298,7 +1418,6 @@
         firstLoad = false;
       }, () => setLiveStatus('err', 'Rules Blocked'));
 
-      // Ambient canvas
       const canvas = document.getElementById('ambientCanvas');
       const ctx = canvas.getContext('2d');
       let motes = [], petals = [];
@@ -1332,7 +1451,11 @@
       }
 
       window.addEventListener('resize', resizeCanvas);
-      window.onload = () => { resizeCanvas(); animateAmbient(); };
+      window.onload = () => {
+        resizeCanvas();
+        animateAmbient();
+        if (!isGuest) loadPlaylist();
+      };
     })();
   </script>
 </body>
