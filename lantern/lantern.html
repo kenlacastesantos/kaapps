@@ -1,0 +1,566 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Sky Lantern — KaApps</title>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+  <style>
+    :root {
+      --font-display: 'Palatino Linotype', 'Book Antiqua', Georgia, 'Times New Roman', serif;
+      --font-sans: 'Segoe UI', system-ui, -apple-system, BlinkMacSystemFont, Roboto, sans-serif;
+      --ink: #3c2f2f;
+      --ink-soft: #6e5a5a;
+      --rose: #a15269;
+    }
+
+    *, *::before, *::after { box-sizing: border-box; }
+
+    html, body {
+      margin: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      font-family: var(--font-sans);
+      color: var(--ink);
+      background: linear-gradient(180deg,
+        #2b2238 0%,
+        #5e3d56 36%,
+        #d98d7b 72%,
+        #f8d5a8 100%);
+    }
+
+    #skyCanvas {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 1;
+    }
+
+    .live-badge {
+      position: fixed;
+      top: 18px;
+      left: 20px;
+      z-index: 30;
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      padding: 6px 12px;
+      border-radius: 999px;
+      background: rgba(255, 250, 244, 0.88);
+      border: 1px solid rgba(140, 98, 72, 0.2);
+      font-size: 11.5px;
+      font-weight: 700;
+      color: var(--ink-soft);
+    }
+
+    .live-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: #16a34a;
+      box-shadow: 0 0 8px rgba(22, 163, 74, 0.7);
+    }
+
+    .back-home {
+      position: fixed;
+      top: 18px;
+      right: 20px;
+      z-index: 30;
+      text-decoration: none;
+      padding: 6px 13px;
+      border-radius: 999px;
+      background: rgba(255, 250, 244, 0.88);
+      border: 1px solid rgba(140, 98, 72, 0.2);
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--ink);
+    }
+
+    .top-header {
+      position: fixed;
+      top: 56px;
+      left: 0;
+      right: 0;
+      z-index: 20;
+      text-align: center;
+      pointer-events: none;
+      padding: 0 16px;
+    }
+
+    .title {
+      font-family: var(--font-display);
+      font-size: clamp(32px, 5vw, 54px);
+      margin: 0;
+      color: #fff7e6;
+      text-shadow: 0 4px 20px rgba(32, 18, 36, 0.55);
+    }
+
+    .subtitle {
+      margin: 6px 0 0;
+      color: #ffe8cf;
+      font-size: 14px;
+      font-weight: 600;
+      pointer-events: auto;
+    }
+
+    .event-name-edit {
+      display: inline-block;
+      color: #ffd89b;
+      font-weight: 700;
+      border-bottom: 1.5px dashed rgba(255, 216, 155, 0.75);
+      padding: 0 4px;
+      cursor: pointer;
+      border-radius: 6px;
+    }
+
+    .lanterns-layer {
+      position: fixed;
+      inset: 0;
+      z-index: 10;
+      pointer-events: none;
+    }
+
+    .lantern {
+      position: absolute;
+      bottom: -140px;
+      left: var(--x, 50%);
+      width: 78px;
+      pointer-events: auto;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      animation: riseLantern var(--dur, 24s) linear infinite;
+      animation-delay: var(--delay, 0s);
+    }
+
+    .lantern:hover { filter: brightness(1.12); z-index: 25; }
+
+    .lantern-body {
+      width: 66px;
+      height: 82px;
+      border-radius: 34% 34% 22% 22% / 45% 45% 24% 24%;
+      background: radial-gradient(circle at 50% 35%, #fff7c2 0%, #ffbe5c 58%, #e26d42 100%);
+      box-shadow: 0 0 28px rgba(255, 196, 92, 0.78);
+      border: 1px solid rgba(255, 245, 200, 0.75);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 8px;
+      text-align: center;
+      font-size: 10px;
+      font-weight: 700;
+      color: #4a2414;
+      line-height: 1.15;
+    }
+
+    .lantern-flame {
+      width: 10px;
+      height: 12px;
+      border-radius: 50%;
+      background: #fff3b0;
+      box-shadow: 0 0 12px #ffae34;
+      margin-top: 3px;
+    }
+
+    @keyframes riseLantern {
+      0% { transform: translate(-50%, 0) translateX(0); opacity: 0; }
+      10% { opacity: 1; }
+      50% { transform: translate(-50%, -52vh) translateX(var(--drift, 24px)); }
+      90% { opacity: 0.95; }
+      100% { transform: translate(-50%, -118vh) translateX(calc(var(--drift, 24px) * -0.5)); opacity: 0; }
+    }
+
+    .bottom-bar {
+      position: fixed;
+      bottom: 20px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 30;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .btn-primary {
+      border: none;
+      cursor: pointer;
+      padding: 12px 22px;
+      border-radius: 999px;
+      background: linear-gradient(135deg, #f3a858 0%, #dc6b4b 100%);
+      color: #fff;
+      font-size: 14px;
+      font-weight: 700;
+      box-shadow: 0 10px 26px rgba(45, 18, 12, 0.35);
+    }
+
+    .pill {
+      padding: 9px 14px;
+      border-radius: 999px;
+      background: rgba(255, 250, 244, 0.88);
+      font-size: 12.5px;
+      font-weight: 700;
+      color: var(--ink);
+    }
+
+    .toast {
+      position: fixed;
+      top: 134px;
+      left: 50%;
+      transform: translateX(-50%) translateY(-8px);
+      z-index: 80;
+      background: rgba(34, 22, 38, 0.92);
+      color: #fff7e6;
+      padding: 9px 18px;
+      border-radius: 999px;
+      font-size: 12.5px;
+      font-weight: 600;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.25s ease, transform 0.25s ease;
+    }
+    .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 60;
+      background: rgba(28, 18, 30, 0.55);
+      backdrop-filter: blur(5px);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+    }
+    .modal-backdrop.open { display: flex; }
+
+    .modal-card {
+      position: relative;
+      width: 100%;
+      max-width: 440px;
+      background: #fffaf3;
+      border-radius: 22px;
+      padding: 26px;
+      box-shadow: 0 22px 54px rgba(0, 0, 0, 0.3);
+    }
+
+    .modal-close {
+      position: absolute;
+      top: 12px;
+      right: 12px;
+      width: 32px;
+      height: 32px;
+      border-radius: 50%;
+      border: 1px solid #e4d2c6;
+      background: #fff;
+      cursor: pointer;
+    }
+
+    .form-group { margin-bottom: 14px; }
+    .form-group label { display: block; font-size: 12.5px; font-weight: 700; margin-bottom: 6px; }
+    .form-control {
+      width: 100%;
+      padding: 10px 12px;
+      border-radius: 12px;
+      border: 1.5px solid #e4d2c6;
+      font-family: inherit;
+      font-size: 14px;
+    }
+  </style>
+</head>
+<body>
+  <canvas id="skyCanvas"></canvas>
+
+  <div class="live-badge">
+    <span class="live-dot"></span>
+    <span id="liveText">Syncing...</span>
+  </div>
+  <a class="back-home" href="../index.html">← Welcome</a>
+
+  <header class="top-header">
+    <h1 class="title">🏮 Sky Lantern</h1>
+    <p class="subtitle">
+      Event:
+      <span id="eventLabel" class="event-name-edit" title="I-click para palitan ang event at gumawa ng bagong bucket">Baby Sofia</span>
+    </p>
+  </header>
+
+  <div class="toast" id="toast">Updated</div>
+
+  <div class="lanterns-layer" id="lanternsLayer"></div>
+
+  <div class="bottom-bar">
+    <button class="btn-primary" id="openLaunchBtn">✨ Magpalipad ng Lantern</button>
+    <div class="pill"><span id="lanternCount">0</span> lanterns</div>
+  </div>
+
+  <div class="modal-backdrop" id="launchModal">
+    <div class="modal-card">
+      <button class="modal-close" id="closeLaunchBtn">✕</button>
+      <h2 style="font-family:var(--font-display); margin:0 0 14px;">Magpalipad ng Lantern</h2>
+      <form id="lanternForm">
+        <div class="form-group">
+          <label for="senderInput">Pangalan *</label>
+          <input id="senderInput" class="form-control" type="text" required maxlength="36" placeholder="Hal. Ninang Joy" />
+        </div>
+        <div class="form-group">
+          <label for="messageInput">Wish / Dasal *</label>
+          <textarea id="messageInput" class="form-control" rows="3" required maxlength="240" placeholder="Isulat ang iyong hiling..."></textarea>
+        </div>
+        <button type="submit" class="btn-primary" style="width:100%;">🏮 Paliparin</button>
+      </form>
+    </div>
+  </div>
+
+  <div class="modal-backdrop" id="readerModal">
+    <div class="modal-card" style="text-align:center;">
+      <button class="modal-close" id="closeReaderBtn">✕</button>
+      <div style="font-size:32px; margin-bottom:8px;">🏮</div>
+      <p id="readerMsg" style="font-family:var(--font-display); font-style:italic; font-size:22px; margin:0 0 14px;"></p>
+      <div id="readerSender" style="font-weight:700; color:var(--rose);"></div>
+    </div>
+  </div>
+
+  <script>
+    (() => {
+      const firebaseConfig = {
+        apiKey: "AIzaSyDUKVf0M2jmOk3AQ-vA1kxmEm80PwhCp7g",
+        authDomain: "sky-lantern-ea439.firebaseapp.com",
+        projectId: "sky-lantern-ea439",
+        storageBucket: "sky-lantern-ea439.firebasestorage.app",
+        messagingSenderId: "527332213993",
+        appId: "1:527332213993:web:66cde422fda3012eb4dc78"
+      };
+
+      firebase.initializeApp(firebaseConfig);
+      const db = firebase.firestore();
+
+      // Hiwalay na collection para sa Sky Lantern ng kaapps.vercel.app
+      // Structure:
+      //   kaapps_lantern_events/_active -> { activeSlug, eventName, updatedAt }
+      //   kaapps_lantern_events/{slug}/meta/main -> { eventName }
+      //   kaapps_lantern_events/{slug}/lanterns/{lanternId}
+      const EVENTS_COL = db.collection('kaapps_lantern_events');
+      const ACTIVE_DOC = EVENTS_COL.doc('_active');
+
+      const layer = document.getElementById('lanternsLayer');
+      const countEl = document.getElementById('lanternCount');
+      let eventLabel = document.getElementById('eventLabel');
+      const liveText = document.getElementById('liveText');
+      const toastEl = document.getElementById('toast');
+
+      let currentSlug = 'baby-sofia';
+      let unsubMeta = null;
+      let unsubLanterns = null;
+      let toastTimer = null;
+
+      function showToast(msg) {
+        toastEl.textContent = msg;
+        toastEl.classList.add('show');
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => toastEl.classList.remove('show'), 2800);
+      }
+
+      function slugifyEventName(name) {
+        const cleaned = String(name || '')
+          .toLowerCase()
+          .trim()
+          .replace(/[^a-z0-9]+/g, '-')
+          .replace(/^-+|-+$/g, '');
+        return cleaned || 'event-default';
+      }
+
+      function lanternsColForSlug(slug) {
+        return EVENTS_COL.doc(slug).collection('lanterns');
+      }
+
+      function metaDocForSlug(slug) {
+        return EVENTS_COL.doc(slug).collection('meta').doc('main');
+      }
+
+      function escapeHtml(s) {
+        return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+      }
+
+      function renderLanterns(items) {
+        layer.innerHTML = '';
+        countEl.textContent = items.length;
+        items.forEach((item, i) => {
+          const el = document.createElement('div');
+          el.className = 'lantern';
+          el.style.setProperty('--x', `${10 + ((i * 19) % 80)}%`);
+          el.style.setProperty('--dur', `${20 + (i % 6) * 3.5}s`);
+          el.style.setProperty('--delay', `${-(i * 2.4)}s`);
+          el.style.setProperty('--drift', `${i % 2 === 0 ? 28 : -28}px`);
+          el.innerHTML = `
+            <div class="lantern-body">${escapeHtml(item.sender || 'Guest')}</div>
+            <div class="lantern-flame"></div>
+          `;
+          el.addEventListener('click', () => {
+            document.getElementById('readerMsg').textContent = `“${item.message || ''}”`;
+            document.getElementById('readerSender').textContent = item.sender || 'Guest';
+            document.getElementById('readerModal').classList.add('open');
+          });
+          layer.appendChild(el);
+        });
+      }
+
+      function bindLanterns(slug) {
+        currentSlug = slug;
+        if (unsubMeta) unsubMeta();
+        if (unsubLanterns) unsubLanterns();
+
+        unsubMeta = metaDocForSlug(slug).onSnapshot((doc) => {
+          if (doc.exists && doc.data().eventName) {
+            eventLabel.textContent = doc.data().eventName;
+          }
+        }, () => {});
+
+        unsubLanterns = lanternsColForSlug(slug)
+          .orderBy('createdAt', 'asc')
+          .onSnapshot((snap) => {
+            liveText.textContent = `Lantern: ${slug}`;
+            const items = [];
+            snap.forEach(d => items.push({ id: d.id, ...d.data() }));
+            renderLanterns(items);
+          }, () => {
+            liveText.textContent = 'Rules Blocked';
+          });
+      }
+
+      async function switchOrCreateEvent(newEventName) {
+        const cleanName = (newEventName || '').trim() || 'Baby Sofia';
+        const nextSlug = slugifyEventName(cleanName);
+        const changedEvent = nextSlug !== currentSlug;
+
+        eventLabel.textContent = cleanName;
+
+        try {
+          const batch = db.batch();
+          batch.set(ACTIVE_DOC, {
+            activeSlug: nextSlug,
+            eventName: cleanName,
+            updatedAt: firebase.firestore.FieldValue.serverTimestamp()
+          }, { merge: true });
+
+          batch.set(EVENTS_COL.doc(nextSlug), {
+            eventName: cleanName,
+            slug: nextSlug,
+            updatedAt: firebase.firestore.FieldValue.serverTimestamp()
+          }, { merge: true });
+
+          batch.set(metaDocForSlug(nextSlug), {
+            eventName: cleanName,
+            updatedAt: firebase.firestore.FieldValue.serverTimestamp()
+          }, { merge: true });
+
+          await batch.commit();
+
+          if (changedEvent) {
+            bindLanterns(nextSlug);
+            showToast(`✨ Bagong collection: kaapps_lantern_events/${nextSlug}`);
+          } else {
+            showToast(`✅ Event name updated: ${cleanName}`);
+          }
+        } catch (e) {
+          console.error(e);
+          showToast('Hindi na-save ang event — i-check ang Firestore rules.');
+        }
+      }
+
+      function attachEventEditor() {
+        eventLabel.addEventListener('click', () => {
+          const current = eventLabel.textContent.trim();
+          const input = document.createElement('input');
+          input.type = 'text';
+          input.value = current;
+          input.maxLength = 32;
+          input.style.cssText = 'font:inherit; color:#4a2414; font-weight:700; text-align:center; border:1.5px solid #ffd89b; border-radius:8px; padding:0 8px; background:#fffaf3; width:200px; outline:none;';
+          eventLabel.replaceWith(input);
+          input.focus();
+          input.select();
+
+          let committed = false;
+          const commit = async () => {
+            if (committed) return;
+            committed = true;
+            const val = input.value.trim() || 'Baby Sofia';
+            input.replaceWith(eventLabel);
+            await switchOrCreateEvent(val);
+          };
+          input.addEventListener('blur', commit);
+          input.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter') commit();
+            if (e.key === 'Escape') {
+              committed = true;
+              input.replaceWith(eventLabel);
+            }
+          });
+        });
+      }
+      attachEventEditor();
+
+      ACTIVE_DOC.onSnapshot((doc) => {
+        const slug = (doc.exists && doc.data().activeSlug) || 'baby-sofia';
+        const name = (doc.exists && doc.data().eventName) || 'Baby Sofia';
+        eventLabel.textContent = name;
+        if (slug !== currentSlug || !unsubLanterns) {
+          bindLanterns(slug);
+        }
+      }, () => bindLanterns('baby-sofia'));
+
+      const launchModal = document.getElementById('launchModal');
+      const readerModal = document.getElementById('readerModal');
+      document.getElementById('openLaunchBtn').addEventListener('click', () => launchModal.classList.add('open'));
+      document.getElementById('closeLaunchBtn').addEventListener('click', () => launchModal.classList.remove('open'));
+      document.getElementById('closeReaderBtn').addEventListener('click', () => readerModal.classList.remove('open'));
+
+      document.getElementById('lanternForm').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const sender = document.getElementById('senderInput').value.trim();
+        const message = document.getElementById('messageInput').value.trim();
+        if (!sender || !message) return;
+        await lanternsColForSlug(currentSlug).add({
+          sender,
+          message,
+          createdAt: firebase.firestore.FieldValue.serverTimestamp()
+        });
+        e.target.reset();
+        launchModal.classList.remove('open');
+      });
+
+      const canvas = document.getElementById('skyCanvas');
+      const ctx = canvas.getContext('2d');
+      let stars = [];
+      function resize() {
+        canvas.width = window.innerWidth;
+        canvas.height = window.innerHeight;
+        stars = Array.from({ length: 45 }, () => ({
+          x: Math.random() * canvas.width,
+          y: Math.random() * canvas.height * 0.72,
+          r: 0.8 + Math.random() * 1.8,
+          phase: Math.random() * Math.PI * 2
+        }));
+      }
+      function draw() {
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        for (const s of stars) {
+          s.phase += 0.03;
+          const a = 0.25 + (Math.sin(s.phase) * 0.5 + 0.5) * 0.65;
+          ctx.beginPath();
+          ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
+          ctx.fillStyle = `rgba(255, 248, 220, ${a.toFixed(2)})`;
+          ctx.fill();
+        }
+        requestAnimationFrame(draw);
+      }
+      window.addEventListener('resize', resize);
+      resize();
+      draw();
+    })();
+  </script>
+</body>
+</html>
