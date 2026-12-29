@@ -1,0 +1,1339 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Wishing Tree — Mga Dasal at Hiling para kay Baby</title>
+  <!-- Firebase Compat SDKs (live sync for TV + guest phones) -->
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+  <style>
+    :root {
+      --font-display: 'Palatino Linotype', 'Book Antiqua', Georgia, 'Times New Roman', serif;
+      --font-sans: 'Segoe UI', system-ui, -apple-system, BlinkMacSystemFont, Roboto, sans-serif;
+
+      --ink: #3c2f2f;
+      --ink-soft: #6e5a5a;
+      --sage-deep: #4a6b53;
+      --sage-mid: #789c78;
+      --sage-soft: #c9ddc8;
+      --blush: #f6c6cf;
+      --blush-deep: #e28fa3;
+      --cream: #fff9f2;
+      --gold: #e6b85c;
+      --gold-soft: #fae4b0;
+      --wood: #8c6248;
+      --wood-light: #d7b28f;
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      font-family: var(--font-sans);
+      color: var(--ink);
+      background: linear-gradient(180deg,
+        #fff5e4 0%,
+        #fce8d9 28%,
+        #f8dde0 55%,
+        #d8e8d2 82%,
+        #b8d1b2 100%);
+      user-select: none;
+    }
+
+    /* Enchanted Sunlit Halo */
+    .sun-halo {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      background:
+        radial-gradient(circle at 50% 18%, rgba(255, 248, 214, 0.9) 0%, rgba(255, 224, 166, 0.35) 32%, transparent 62%),
+        radial-gradient(circle at 18% 40%, rgba(255, 214, 224, 0.35) 0%, transparent 45%),
+        radial-gradient(circle at 82% 38%, rgba(255, 238, 194, 0.35) 0%, transparent 45%);
+      z-index: 0;
+    }
+
+    /* Drifting sunlight motes & petals canvas */
+    #ambientCanvas {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      z-index: 10;
+    }
+
+    /* Live Status Badge */
+    .live-badge {
+      position: fixed;
+      top: 18px;
+      left: 20px;
+      z-index: 30;
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      padding: 6px 12px;
+      border-radius: 999px;
+      background: rgba(255, 250, 244, 0.84);
+      border: 1px solid rgba(140, 98, 72, 0.2);
+      backdrop-filter: blur(8px);
+      font-size: 11.5px;
+      font-weight: 700;
+      color: var(--ink-soft);
+      box-shadow: 0 4px 14px rgba(90, 62, 50, 0.08);
+    }
+
+    .live-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: #9ca3af;
+    }
+    .live-dot.live { background: #16a34a; box-shadow: 0 0 8px rgba(22, 163, 74, 0.7); }
+    .live-dot.err { background: #dc2626; }
+
+    /* Header */
+    .top-header {
+      position: fixed;
+      top: 0;
+      left: 0;
+      right: 0;
+      z-index: 20;
+      padding: 18px 24px 0;
+      text-align: center;
+      pointer-events: none;
+    }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 14px;
+      border-radius: 999px;
+      background: rgba(255, 250, 244, 0.72);
+      border: 1px solid rgba(226, 143, 163, 0.35);
+      box-shadow: 0 4px 16px rgba(140, 98, 72, 0.08);
+      font-size: 11px;
+      letter-spacing: 0.16em;
+      text-transform: uppercase;
+      color: var(--sage-deep);
+      font-weight: 700;
+      margin-bottom: 6px;
+      pointer-events: auto;
+    }
+
+    .title {
+      font-family: var(--font-display);
+      font-size: clamp(32px, 4.4vw, 58px);
+      font-weight: 700;
+      margin: 0;
+      line-height: 1.05;
+      color: #4a3533;
+      text-shadow: 0 2px 18px rgba(255, 248, 224, 0.95);
+    }
+
+    .subtitle {
+      margin: 4px 0 0;
+      font-size: clamp(13px, 1.35vw, 18px);
+      color: var(--ink-soft);
+      font-weight: 500;
+      pointer-events: auto;
+    }
+
+    .baby-name-edit {
+      display: inline-block;
+      color: #a15269;
+      font-weight: 700;
+      border-bottom: 1.5px dashed rgba(161, 82, 105, 0.55);
+      padding: 0 4px;
+      cursor: pointer;
+      transition: background 0.2s, border-color 0.2s;
+      border-radius: 6px;
+    }
+
+    .baby-name-edit:hover {
+      background: rgba(255, 255, 255, 0.65);
+      border-bottom-color: #a15269;
+    }
+
+    /* Main Tree Stage (16:9 friendly) */
+    .stage-wrap {
+      position: fixed;
+      inset: 0;
+      z-index: 5;
+      display: flex;
+      align-items: flex-end;
+      justify-content: center;
+      pointer-events: none;
+    }
+
+    .tree-scene {
+      position: relative;
+      width: min(100vw, 1380px);
+      height: min(92vh, 820px);
+      display: flex;
+      align-items: flex-end;
+      justify-content: center;
+    }
+
+    .tree-svg {
+      width: 100%;
+      height: 100%;
+      display: block;
+      overflow: visible;
+    }
+
+    /* Subtle canopy breeze animation */
+    .canopy-sway {
+      transform-origin: 600px 440px;
+      animation: breezeCanopy 9s ease-in-out infinite alternate;
+    }
+
+    .canopy-sway-alt {
+      transform-origin: 600px 420px;
+      animation: breezeCanopyAlt 11s ease-in-out infinite alternate;
+    }
+
+    @keyframes breezeCanopy {
+      0% { transform: rotate(-0.6deg) translateX(-3px); }
+      100% { transform: rotate(0.7deg) translateX(4px); }
+    }
+
+    @keyframes breezeCanopyAlt {
+      0% { transform: rotate(0.5deg) translateX(3px); }
+      100% { transform: rotate(-0.6deg) translateX(-3px); }
+    }
+
+    /* Layer holding interactive HTML hanging tags positioned on SVG anchor percentages */
+    .ornaments-layer {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      z-index: 8;
+    }
+
+    .ornament {
+      position: absolute;
+      transform-origin: top center;
+      pointer-events: auto;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      transition: filter 0.25s ease;
+      animation: sway var(--sway-dur, 4.5s) ease-in-out infinite alternate;
+      animation-delay: var(--sway-delay, 0s);
+    }
+
+    .ornament:hover {
+      z-index: 40;
+      filter: drop-shadow(0 8px 18px rgba(130, 82, 62, 0.35)) brightness(1.04);
+    }
+
+    .ornament.pop-in {
+      animation:
+        popIn 0.75s cubic-bezier(0.34, 1.56, 0.64, 1) forwards,
+        sway var(--sway-dur, 4.5s) ease-in-out 0.75s infinite alternate;
+    }
+
+    @keyframes popIn {
+      0% { opacity: 0; transform: translateX(-50%) scale(0.2) rotate(-14deg); }
+      100% { opacity: 1; transform: translateX(-50%) scale(1) rotate(0deg); }
+    }
+
+    @keyframes sway {
+      0% { transform: translateX(-50%) rotate(var(--ang-a, -3.5deg)); }
+      100% { transform: translateX(-50%) rotate(var(--ang-b, 3.5deg)); }
+    }
+
+    .string-line {
+      width: 1.5px;
+      height: var(--str-len, 30px);
+      background: linear-gradient(180deg, rgba(112, 83, 62, 0.65), rgba(140, 98, 72, 0.9));
+      flex-shrink: 0;
+    }
+
+    .knot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--gold);
+      border: 1.5px solid #fff6e0;
+      margin-top: -3px;
+      margin-bottom: -2px;
+      z-index: 2;
+      box-shadow: 0 1px 4px rgba(0, 0, 0, 0.15);
+    }
+
+    .tag-blossom {
+      width: 84px;
+      padding: 9px 7px 10px;
+      border-radius: 10px 10px 18px 18px;
+      background: linear-gradient(180deg, #fffaf4 0%, #fde6ec 100%);
+      border: 1.5px solid #e6a9b9;
+      box-shadow: 0 6px 14px rgba(140, 88, 102, 0.2), inset 0 1px 0 rgba(255, 255, 255, 0.9);
+      text-align: center;
+      position: relative;
+    }
+
+    .tag-blossom .tag-icon {
+      font-size: 13px;
+      line-height: 1;
+      margin-bottom: 3px;
+    }
+
+    .tag-ribbon {
+      width: 68px;
+      padding: 9px 6px 18px;
+      background: linear-gradient(180deg, #fcebf0 0%, #f5d0dc 100%);
+      border: 1px solid #e4a9bc;
+      border-radius: 4px 4px 0 0;
+      clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 82%, 0 100%);
+      box-shadow: 0 6px 14px rgba(132, 92, 112, 0.2);
+      text-align: center;
+    }
+
+    .tag-ribbon.ribbon-sage {
+      background: linear-gradient(180deg, #eef7ec 0%, #cde3c8 100%);
+      border-color: #9dc096;
+    }
+
+    .tag-ribbon.ribbon-lav {
+      background: linear-gradient(180deg, #f3eeff 0%, #dfd2fb 100%);
+      border-color: #bba5ea;
+    }
+
+    .tag-leaf {
+      width: 78px;
+      padding: 10px 8px 11px;
+      border-radius: 52% 48% 52% 48% / 60% 60% 40% 40%;
+      background: linear-gradient(160deg, #fff6d1 0%, #f6d37b 55%, #e5b250 100%);
+      border: 1.5px solid #d49c3a;
+      box-shadow: 0 6px 16px rgba(176, 126, 40, 0.28), inset 0 2px 6px rgba(255, 255, 255, 0.7);
+      text-align: center;
+    }
+
+    .orn-sender {
+      font-size: 10.5px;
+      font-weight: 700;
+      color: #462f2f;
+      line-height: 1.15;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .orn-tag {
+      font-size: 8.5px;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: #7c5c5c;
+      margin-top: 2px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    /* Primary Add Wish CTA & Floating Toolbar */
+    .left-cta {
+      position: fixed;
+      bottom: 20px;
+      left: 24px;
+      z-index: 30;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .btn-primary {
+      border: none;
+      cursor: pointer;
+      padding: 12px 22px;
+      border-radius: 999px;
+      background: linear-gradient(135deg, #e58fa6 0%, #cf748f 100%);
+      color: #fff;
+      font-family: var(--font-sans);
+      font-size: 14px;
+      font-weight: 700;
+      letter-spacing: 0.01em;
+      box-shadow: 0 8px 24px rgba(190, 92, 120, 0.38), inset 0 1px 0 rgba(255, 255, 255, 0.35);
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      transition: transform 0.2s, box-shadow 0.2s, filter 0.2s;
+    }
+
+    .btn-primary:hover {
+      transform: translateY(-2px);
+      filter: brightness(1.04);
+      box-shadow: 0 12px 28px rgba(190, 92, 120, 0.45);
+    }
+
+    .btn-primary:active {
+      transform: translateY(0) scale(0.98);
+    }
+
+    .wish-pill {
+      padding: 8px 14px;
+      border-radius: 999px;
+      background: rgba(255, 250, 244, 0.82);
+      border: 1px solid rgba(140, 98, 72, 0.18);
+      backdrop-filter: blur(8px);
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--ink-soft);
+      box-shadow: 0 4px 14px rgba(90, 62, 50, 0.08);
+    }
+
+    .toolbar {
+      position: fixed;
+      bottom: 20px;
+      right: 24px;
+      z-index: 30;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px;
+      border-radius: 999px;
+      background: rgba(255, 250, 244, 0.84);
+      border: 1px solid rgba(140, 98, 72, 0.2);
+      backdrop-filter: blur(12px);
+      box-shadow: 0 8px 26px rgba(90, 62, 50, 0.14);
+    }
+
+    .tool-btn {
+      border: none;
+      background: transparent;
+      cursor: pointer;
+      padding: 8px 13px;
+      border-radius: 999px;
+      color: var(--ink);
+      font-family: var(--font-sans);
+      font-size: 12.5px;
+      font-weight: 600;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      transition: background 0.2s, transform 0.15s;
+    }
+
+    .tool-btn:hover { background: rgba(230, 184, 92, 0.22); }
+    .tool-btn:active { transform: scale(0.96); }
+
+    /* Toast */
+    .toast {
+      position: fixed;
+      top: 112px;
+      left: 50%;
+      transform: translateX(-50%) translateY(-10px);
+      z-index: 80;
+      background: rgba(74, 53, 51, 0.92);
+      color: #fff8ef;
+      padding: 10px 20px;
+      border-radius: 999px;
+      font-size: 13px;
+      font-weight: 600;
+      box-shadow: 0 10px 24px rgba(0, 0, 0, 0.22);
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.25s ease, transform 0.25s ease;
+    }
+
+    .toast.show {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+
+    /* Modals */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 60;
+      background: rgba(58, 42, 40, 0.45);
+      backdrop-filter: blur(5px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.22s ease;
+    }
+
+    .modal-backdrop.open {
+      opacity: 1;
+      pointer-events: auto;
+    }
+
+    .modal-card {
+      position: relative;
+      width: 100%;
+      max-width: 480px;
+      max-height: 90vh;
+      overflow-y: auto;
+      background: linear-gradient(180deg, #fffdf9 0%, #fff4ec 100%);
+      border: 1.5px solid rgba(226, 178, 128, 0.55);
+      border-radius: 24px;
+      padding: 28px;
+      box-shadow: 0 24px 64px rgba(68, 42, 36, 0.28);
+      transform: scale(0.95);
+      transition: transform 0.22s ease;
+    }
+
+    .modal-backdrop.open .modal-card { transform: scale(1); }
+    .modal-card.wide { max-width: 860px; }
+
+    .modal-close {
+      position: absolute;
+      top: 14px;
+      right: 14px;
+      width: 34px;
+      height: 34px;
+      border-radius: 50%;
+      border: 1px solid rgba(140, 98, 72, 0.2);
+      background: rgba(255, 255, 255, 0.8);
+      color: var(--ink);
+      font-size: 16px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .modal-close:hover { background: #f8dfe4; }
+
+    .modal-eyebrow {
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.14em;
+      color: #b16b7d;
+      font-weight: 700;
+      margin: 0 0 4px;
+    }
+
+    .modal-title {
+      font-family: var(--font-display);
+      font-size: 28px;
+      margin: 0 0 18px;
+      color: #462f2f;
+    }
+
+    .form-group { margin-bottom: 14px; }
+    .form-group label {
+      display: block;
+      font-size: 12.5px;
+      font-weight: 700;
+      color: #5c4545;
+      margin-bottom: 6px;
+    }
+
+    .form-control {
+      width: 100%;
+      padding: 10px 13px;
+      border-radius: 12px;
+      border: 1.5px solid #e4d2c6;
+      background: #fff;
+      font-family: var(--font-sans);
+      font-size: 14px;
+      color: var(--ink);
+      outline: none;
+    }
+
+    .form-control:focus {
+      border-color: #d78fa3;
+      box-shadow: 0 0 0 3px rgba(226, 143, 163, 0.2);
+    }
+
+    .style-picker { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+    .style-option {
+      border: 1.5px solid #e6d5ca;
+      background: #fff;
+      border-radius: 14px;
+      padding: 10px 6px;
+      text-align: center;
+      cursor: pointer;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--ink-soft);
+    }
+    .style-option .emoji { display: block; font-size: 20px; margin-bottom: 3px; }
+    .style-option.active {
+      border-color: #d47b94;
+      background: #fff2f5;
+      color: #873e55;
+      box-shadow: 0 4px 12px rgba(212, 123, 148, 0.2);
+    }
+
+    .reader-card { text-align: center; padding: 36px 32px; border: 2px solid #ecd19a; }
+    .reader-ornament-badge {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 58px; height: 58px;
+      border-radius: 50%;
+      background: linear-gradient(135deg, #fff5dc, #fce1e8);
+      font-size: 28px;
+      margin-bottom: 14px;
+    }
+    .reader-message {
+      font-family: var(--font-display);
+      font-size: clamp(22px, 2.8vw, 32px);
+      font-style: italic;
+      line-height: 1.38;
+      color: #462f2f;
+      margin: 0 0 22px;
+    }
+    .reader-divider {
+      width: 68px; height: 2px;
+      margin: 0 auto 14px;
+      background: linear-gradient(90deg, transparent, var(--gold), transparent);
+    }
+    .reader-sender { font-size: 18px; font-weight: 700; color: #8b475c; }
+    .reader-role { font-size: 12px; text-transform: uppercase; letter-spacing: 0.12em; color: var(--ink-soft); margin-top: 3px; }
+
+    .album-header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 18px; padding-right: 40px; }
+    .album-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+    .btn-soft { border: 1px solid #dec7ba; background: #fff; color: var(--ink); padding: 8px 14px; border-radius: 999px; font-size: 12px; font-weight: 600; cursor: pointer; }
+    .btn-soft:hover { background: #f9ebe2; }
+    .btn-danger { border-color: #eab7bf; color: #9c384b; }
+    .btn-danger:hover { background: #fde8ec; }
+    .album-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 14px; max-height: 60vh; overflow-y: auto; padding-right: 4px; }
+    .album-item { background: #fff; border: 1px solid #f0dfd5; border-radius: 16px; padding: 16px; display: flex; flex-direction: column; justify-content: space-between; cursor: pointer; }
+    .album-item p { font-family: var(--font-display); font-style: italic; font-size: 16px; line-height: 1.4; margin: 0 0 12px; color: #462f2f; }
+    .album-meta { border-top: 1px solid #f5e9e2; padding-top: 8px; display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+    .album-sender { font-size: 12.5px; font-weight: 700; color: #8b475c; }
+    .album-tag { font-size: 10px; text-transform: uppercase; letter-spacing: 0.08em; color: #806868; }
+
+    .qr-box { background: #fff; padding: 16px; border-radius: 18px; border: 1px solid #ebd8cc; display: inline-flex; margin: 8px 0 12px; }
+    .qr-url { font-size: 11px; color: var(--ink-soft); word-break: break-all; background: #f8eee7; padding: 6px 10px; border-radius: 8px; margin-top: 6px; }
+
+    .burst-petal {
+      position: fixed;
+      width: 10px; height: 10px;
+      border-radius: 50% 0 50% 0;
+      pointer-events: none;
+      z-index: 90;
+      animation: burstFly 0.95s ease-out forwards;
+    }
+
+    @keyframes burstFly {
+      0% { transform: translate(0, 0) scale(1) rotate(0deg); opacity: 1; }
+      100% { transform: translate(var(--dx), var(--dy)) scale(0.3) rotate(var(--rot)); opacity: 0; }
+    }
+
+    /* Guest phone mode (?mode=guest) */
+    #guestView {
+      display: none;
+      position: relative;
+      z-index: 45;
+      min-height: 100vh;
+      padding: 28px 16px 48px;
+      overflow-y: auto;
+    }
+    body.guest-mode { overflow-y: auto; }
+    body.guest-mode .top-header,
+    body.guest-mode .stage-wrap,
+    body.guest-mode .left-cta,
+    body.guest-mode .toolbar,
+    body.guest-mode .live-badge { display: none; }
+    body.guest-mode #guestView { display: block; }
+
+    .guest-card {
+      max-width: 440px;
+      margin: 0 auto;
+      background: rgba(255, 253, 249, 0.96);
+      border: 1.5px solid rgba(226, 178, 128, 0.6);
+      border-radius: 24px;
+      padding: 28px 24px;
+      box-shadow: 0 20px 48px rgba(68, 42, 36, 0.16);
+    }
+
+    @media (max-width: 760px) {
+      .toolbar .label { display: none; }
+      .left-cta { bottom: 14px; left: 12px; }
+      .toolbar { bottom: 14px; right: 12px; }
+      .wish-pill { display: none; }
+      .btn-primary { padding: 10px 16px; font-size: 13px; }
+      .tag-blossom { width: 68px; padding: 7px 5px; }
+      .tag-ribbon { width: 58px; }
+      .tag-leaf { width: 64px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="sun-halo"></div>
+  <canvas id="ambientCanvas"></canvas>
+
+  <div class="live-badge">
+    <span class="live-dot" id="liveDot"></span>
+    <span id="liveText">Syncing...</span>
+  </div>
+
+  <!-- Header -->
+  <header class="top-header">
+    <div class="badge">🌸 Binyag &amp; Blessing</div>
+    <h1 class="title">Wishing Tree</h1>
+    <p class="subtitle">
+      Mga Dasal at Hiling para kay
+      <span id="babyNameDisplay" class="baby-name-edit" title="I-click para palitan ang pangalan ni Baby">Baby Sofia</span>
+    </p>
+  </header>
+
+  <!-- Main Illustrated Wishing Tree Stage -->
+  <main class="stage-wrap">
+    <div class="tree-scene" id="treeScene">
+      <svg class="tree-svg" viewBox="0 0 1200 720" preserveAspectRatio="xMidYMax meet" xmlns="http://www.w3.org/2000/svg">
+        <defs>
+          <linearGradient id="trunkGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+            <stop offset="0%" stop-color="#6f4c38" />
+            <stop offset="45%" stop-color="#8d654b" />
+            <stop offset="100%" stop-color="#5c3e2e" />
+          </linearGradient>
+          <radialGradient id="leafSageDark" cx="45%" cy="35%" r="65%">
+            <stop offset="0%" stop-color="#98bd93" />
+            <stop offset="100%" stop-color="#658c65" />
+          </radialGradient>
+          <radialGradient id="leafSageLight" cx="45%" cy="35%" r="65%">
+            <stop offset="0%" stop-color="#d5e8ce" />
+            <stop offset="100%" stop-color="#9cc097" />
+          </radialGradient>
+          <radialGradient id="leafBlush" cx="40%" cy="35%" r="65%">
+            <stop offset="0%" stop-color="#ffe7ec" />
+            <stop offset="100%" stop-color="#f2b8c6" />
+          </radialGradient>
+          <radialGradient id="leafGold" cx="40%" cy="35%" r="65%">
+            <stop offset="0%" stop-color="#fff4cc" />
+            <stop offset="100%" stop-color="#edd08e" />
+          </radialGradient>
+          <linearGradient id="groundGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+            <stop offset="0%" stop-color="#a8c79d" />
+            <stop offset="100%" stop-color="#769b72" />
+          </linearGradient>
+        </defs>
+
+        <ellipse cx="260" cy="705" rx="440" ry="95" fill="#bfd8b4" opacity="0.7" />
+        <ellipse cx="960" cy="708" rx="460" ry="102" fill="#b4d0a9" opacity="0.72" />
+        <path d="M-80,680 Q600,600 1280,685 L1280,740 L-80,740 Z" fill="url(#groundGrad)" />
+
+        <g class="canopy-sway-alt">
+          <ellipse cx="360" cy="310" rx="145" ry="110" fill="url(#leafSageDark)" opacity="0.92" />
+          <ellipse cx="835" cy="305" rx="150" ry="112" fill="url(#leafSageDark)" opacity="0.92" />
+          <ellipse cx="600" cy="210" rx="220" ry="135" fill="url(#leafSageDark)" opacity="0.95" />
+          <ellipse cx="470" cy="250" rx="145" ry="110" fill="url(#leafSageDark)" />
+          <ellipse cx="730" cy="248" rx="150" ry="112" fill="url(#leafSageDark)" />
+        </g>
+
+        <g>
+          <path d="M545,675
+                   C555,585 568,510 562,430
+                   C556,375 548,345 538,315
+                   L645,315
+                   C634,352 628,390 626,435
+                   C622,520 638,595 662,675
+                   C628,684 576,684 545,675 Z"
+                fill="url(#trunkGrad)" />
+          <path d="M578,645 C586,565 588,485 582,420" stroke="#a67c5e" stroke-width="4" stroke-linecap="round" fill="none" opacity="0.45" />
+          <path d="M614,650 C606,570 606,490 612,425" stroke="#4f3526" stroke-width="3.5" stroke-linecap="round" fill="none" opacity="0.38" />
+          <path d="M565,420 C495,380 410,365 295,365 C265,365 235,355 215,342" stroke="#75523d" stroke-width="26" stroke-linecap="round" fill="none" />
+          <path d="M470,382 C425,335 370,295 305,270" stroke="#75523d" stroke-width="15" stroke-linecap="round" fill="none" />
+          <path d="M365,366 C320,380 280,395 245,400" stroke="#75523d" stroke-width="10" stroke-linecap="round" fill="none" />
+          <path d="M624,415 C698,378 785,362 905,362 C938,362 968,350 990,336" stroke="#75523d" stroke-width="26" stroke-linecap="round" fill="none" />
+          <path d="M725,380 C772,332 828,292 895,265" stroke="#75523d" stroke-width="15" stroke-linecap="round" fill="none" />
+          <path d="M840,364 C888,378 930,392 965,396" stroke="#75523d" stroke-width="10" stroke-linecap="round" fill="none" />
+          <path d="M590,360 C550,305 510,255 465,215" stroke="#75523d" stroke-width="18" stroke-linecap="round" fill="none" />
+          <path d="M605,358 C648,300 692,250 740,210" stroke="#75523d" stroke-width="18" stroke-linecap="round" fill="none" />
+          <path d="M598,330 C598,275 600,225 602,175" stroke="#75523d" stroke-width="14" stroke-linecap="round" fill="none" />
+        </g>
+
+        <g class="canopy-sway">
+          <ellipse cx="265" cy="315" rx="115" ry="78" fill="url(#leafSageLight)" />
+          <ellipse cx="935" cy="310" rx="118" ry="80" fill="url(#leafSageLight)" />
+          <ellipse cx="385" cy="240" rx="118" ry="84" fill="url(#leafSageLight)" />
+          <ellipse cx="815" cy="238" rx="122" ry="86" fill="url(#leafSageLight)" />
+          <ellipse cx="600" cy="175" rx="158" ry="96" fill="url(#leafSageLight)" />
+          <ellipse cx="520" cy="280" rx="110" ry="72" fill="url(#leafSageLight)" opacity="0.92" />
+          <ellipse cx="685" cy="278" rx="110" ry="72" fill="url(#leafSageLight)" opacity="0.92" />
+          <circle cx="315" cy="268" r="52" fill="url(#leafBlush)" opacity="0.92" />
+          <circle cx="435" cy="195" r="58" fill="url(#leafBlush)" opacity="0.88" />
+          <circle cx="600" cy="145" r="64" fill="url(#leafBlush)" opacity="0.85" />
+          <circle cx="765" cy="192" r="56" fill="url(#leafBlush)" opacity="0.88" />
+          <circle cx="885" cy="262" r="54" fill="url(#leafBlush)" opacity="0.9" />
+          <circle cx="495" cy="295" r="42" fill="url(#leafBlush)" opacity="0.8" />
+          <circle cx="715" cy="292" r="44" fill="url(#leafBlush)" opacity="0.82" />
+          <circle cx="220" cy="325" r="36" fill="url(#leafBlush)" opacity="0.84" />
+          <circle cx="978" cy="318" r="38" fill="url(#leafBlush)" opacity="0.84" />
+          <circle cx="545" cy="138" r="34" fill="url(#leafGold)" opacity="0.62" />
+          <circle cx="662" cy="158" r="30" fill="url(#leafGold)" opacity="0.58" />
+          <circle cx="368" cy="218" r="28" fill="url(#leafGold)" opacity="0.5" />
+          <circle cx="828" cy="214" r="28" fill="url(#leafGold)" opacity="0.5" />
+        </g>
+
+        <g opacity="0.92">
+          <circle cx="482" cy="656" r="5" fill="#fff5f8" /><circle cx="482" cy="656" r="2" fill="#e6b85c" />
+          <circle cx="508" cy="668" r="4.5" fill="#f7c8d4" /><circle cx="508" cy="668" r="1.8" fill="#e6b85c" />
+          <circle cx="695" cy="662" r="5" fill="#fff5f8" /><circle cx="695" cy="662" r="2" fill="#e6b85c" />
+          <circle cx="722" cy="654" r="4.5" fill="#f7c8d4" /><circle cx="722" cy="654" r="1.8" fill="#e6b85c" />
+          <circle cx="385" cy="672" r="4.5" fill="#fff8de" /><circle cx="385" cy="672" r="1.8" fill="#e09fb0" />
+          <circle cx="812" cy="672" r="4.5" fill="#fff8de" /><circle cx="812" cy="672" r="1.8" fill="#e09fb0" />
+        </g>
+      </svg>
+
+      <div class="ornaments-layer" id="ornamentsLayer"></div>
+    </div>
+  </main>
+
+  <!-- Guest Mobile Submission View (?mode=guest) -->
+  <section id="guestView">
+    <div class="guest-card">
+      <p class="modal-eyebrow" style="text-align:center;">🌸 Binyag &amp; Blessing</p>
+      <h1 class="modal-title" style="text-align:center; margin-bottom:6px;">Mag-iwan ng Wish</h1>
+      <p style="text-align:center; color:var(--ink-soft); font-size:13.5px; margin:0 0 18px;">
+        Para sa binyag ni <strong id="guestBabyName" style="color:#a15269;">Baby Sofia</strong>
+      </p>
+      <form id="guestWishForm">
+        <div class="form-group">
+          <label for="gSenderName">Iyong Pangalan *</label>
+          <input id="gSenderName" class="form-control" type="text" required maxlength="38" placeholder="Hal. Ninang Joy, Tito Mark" />
+        </div>
+        <div class="form-group">
+          <label for="gSenderRole">Relationship Tag *</label>
+          <select id="gSenderRole" class="form-control">
+            <option value="Ninang">Ninang (Godmother)</option>
+            <option value="Ninong">Ninong (Godfather)</option>
+            <option value="Lolo & Lola">Lolo &amp; Lola</option>
+            <option value="Tita & Tito">Tita &amp; Tito</option>
+            <option value="Parents">Parents</option>
+            <option value="Family">Family</option>
+            <option value="Friend">Friend</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label for="gWishMessage">Wish / Advice Message *</label>
+          <textarea id="gWishMessage" class="form-control" rows="3" required maxlength="260" placeholder="Lumaki kang malusog, mabait, at laging gabayan ng Diyos..."></textarea>
+        </div>
+        <div class="form-group">
+          <label>Ornament Style</label>
+          <div class="style-picker" id="guestStylePicker">
+            <button type="button" class="style-option active" data-style="blossom"><span class="emoji">🌸</span>Blossom Tag</button>
+            <button type="button" class="style-option" data-style="ribbon"><span class="emoji">🎀</span>Pastel Ribbon</button>
+            <button type="button" class="style-option" data-style="leaf"><span class="emoji">🍃</span>Golden Leaf</button>
+          </div>
+        </div>
+        <button type="submit" class="btn-primary" style="width:100%; justify-content:center;">✨ Isabit sa Wishing Tree</button>
+      </form>
+      <div id="guestDone" style="display:none; text-align:center; padding:16px 0;">
+        <h2 class="modal-title" style="color:#4a6b53; margin-bottom:6px;">Salamat! 🌸</h2>
+        <p style="color:var(--ink-soft); margin:0 0 14px;">Nakasabit na ang wish mo sa Wishing Tree sa screen.</p>
+        <button type="button" class="btn-soft" id="guestAgainBtn">Magdagdag ng isa pa</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- Bottom Left Primary CTA -->
+  <div class="left-cta">
+    <button class="btn-primary" id="openAddWishBtn"><span>+ Magdagdag ng Wish</span></button>
+    <div class="wish-pill"><span id="wishCount">0</span> wishes hanging</div>
+  </div>
+
+  <!-- Bottom Right Floating Toolbar -->
+  <nav class="toolbar" aria-label="Wishing Tree controls">
+    <button class="tool-btn" id="openQrBtn" title="Show QR Code"><span>📱</span><span class="label">Show QR</span></button>
+    <button class="tool-btn" id="openAlbumBtn" title="View All Wishes"><span>📖</span><span class="label">All Wishes</span></button>
+    <button class="tool-btn" id="saveKeepsakeBtn" title="Download Printable Keepsake"><span>💾</span><span class="label">Save Keepsake</span></button>
+    <button class="tool-btn" id="fullscreenBtn" title="Toggle Fullscreen"><span>⛶</span><span class="label">Fullscreen</span></button>
+  </nav>
+
+  <div class="toast" id="toast">Wish added!</div>
+
+  <!-- MODAL 1: Add a Wish -->
+  <div class="modal-backdrop" id="addWishModal">
+    <div class="modal-card">
+      <button class="modal-close" data-close="addWishModal">✕</button>
+      <p class="modal-eyebrow">Mag-iwan ng Pagpapala</p>
+      <h2 class="modal-title">Add a Wish</h2>
+      <form id="wishForm">
+        <div class="form-group">
+          <label for="senderName">Iyong Pangalan (Sender Name) *</label>
+          <input id="senderName" class="form-control" type="text" required maxlength="38" placeholder="Hal. Ninang Joy, Tito Mark" />
+        </div>
+        <div class="form-group">
+          <label for="senderRole">Relationship Tag *</label>
+          <select id="senderRole" class="form-control">
+            <option value="Ninang">Ninang (Godmother)</option>
+            <option value="Ninong">Ninong (Godfather)</option>
+            <option value="Lolo & Lola">Lolo &amp; Lola</option>
+            <option value="Tita & Tito">Tita &amp; Tito</option>
+            <option value="Parents">Parents</option>
+            <option value="Family">Family</option>
+            <option value="Friend">Friend</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label for="wishMessage">Wish / Advice Message *</label>
+          <textarea id="wishMessage" class="form-control" rows="3" required maxlength="260" placeholder="Lumaki kang malusog, mabait, at laging gabayan ng Diyos..."></textarea>
+        </div>
+        <div class="form-group">
+          <label>Ornament Style</label>
+          <div class="style-picker" id="stylePicker">
+            <button type="button" class="style-option active" data-style="blossom"><span class="emoji">🌸</span>Blossom Tag</button>
+            <button type="button" class="style-option" data-style="ribbon"><span class="emoji">🎀</span>Pastel Ribbon</button>
+            <button type="button" class="style-option" data-style="leaf"><span class="emoji">🍃</span>Golden Leaf</button>
+          </div>
+        </div>
+        <button type="submit" class="btn-primary" style="width:100%; justify-content:center; margin-top:6px;">✨ Isabit sa Wishing Tree</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL 2: Keepsake Reader Modal -->
+  <div class="modal-backdrop" id="readWishModal">
+    <div class="modal-card reader-card">
+      <button class="modal-close" data-close="readWishModal">✕</button>
+      <div class="reader-ornament-badge" id="readerBadge">🌸</div>
+      <p class="reader-message" id="readerMessage">“Message”</p>
+      <div class="reader-divider"></div>
+      <div class="reader-sender" id="readerSender">Sender</div>
+      <div class="reader-role" id="readerRole">Role</div>
+    </div>
+  </div>
+
+  <!-- MODAL 3: All Wishes Album + Clear Demo -->
+  <div class="modal-backdrop" id="albumModal">
+    <div class="modal-card wide">
+      <button class="modal-close" data-close="albumModal">✕</button>
+      <div class="album-header">
+        <div>
+          <p class="modal-eyebrow">Digital Keepsake Album</p>
+          <h2 class="modal-title" style="margin:0;">Lahat ng Wishes</h2>
+        </div>
+        <div class="album-actions">
+          <button class="btn-soft" id="albumSaveBtn">💾 Download Printable</button>
+          <button class="btn-soft btn-danger" id="clearDemoBtn">🧹 Clear Demo</button>
+        </div>
+      </div>
+      <div class="album-grid" id="albumGrid"></div>
+    </div>
+  </div>
+
+  <!-- MODAL 4: Guest QR Code -->
+  <div class="modal-backdrop" id="qrModal">
+    <div class="modal-card" style="text-align:center; max-width:380px;">
+      <button class="modal-close" data-close="qrModal">✕</button>
+      <p class="modal-eyebrow">Welcome, Guests!</p>
+      <h2 class="modal-title" style="margin-bottom:6px;">I-scan para mag-wish</h2>
+      <p style="font-size:13.5px; color:var(--ink-soft); margin:0 0 12px;">
+        Scan this code to open the mobile wish form for Baby! 🌸
+      </p>
+      <div class="qr-box">
+        <canvas id="qrCanvas" width="210" height="210" aria-label="QR Code"></canvas>
+      </div>
+      <div class="qr-url" id="qrUrlText"></div>
+      <button type="button" class="btn-soft" id="copyGuestLinkBtn" style="margin-top:10px;">Copy Guest Link</button>
+    </div>
+  </div>
+
+  <script>
+    (() => {
+      const firebaseConfig = {
+        apiKey: "AIzaSyDUKVf0M2jmOk3AQ-vA1kxmEm80PwhCp7g",
+        authDomain: "sky-lantern-ea439.firebaseapp.com",
+        projectId: "sky-lantern-ea439",
+        storageBucket: "sky-lantern-ea439.firebasestorage.app",
+        messagingSenderId: "527332213993",
+        appId: "1:527332213993:web:66cde422fda3012eb4dc78"
+      };
+
+      firebase.initializeApp(firebaseConfig);
+      const db = firebase.firestore();
+      const WISHES_COL = db.collection('binyag_wishes');
+      const SETTINGS_DOC = db.collection('binyag_settings').doc('main');
+
+      const params = new URLSearchParams(window.location.search);
+      const isGuest = params.get('mode') === 'guest';
+      if (isGuest) document.body.classList.add('guest-mode');
+
+      const ANCHOR_POINTS = [
+        { left: 21, top: 47, str: 36 }, { left: 28, top: 48, str: 28 }, { left: 34, top: 46, str: 38 },
+        { left: 40, top: 42, str: 26 }, { left: 30, top: 38, str: 24 }, { left: 44, top: 33, str: 26 },
+        { left: 56, top: 30, str: 28 }, { left: 64, top: 35, str: 24 }, { left: 71, top: 42, str: 28 },
+        { left: 78, top: 47, str: 34 }, { left: 84, top: 44, str: 28 }, { left: 68, top: 48, str: 32 },
+        { left: 25, top: 41, str: 30 }, { left: 38, top: 36, str: 28 }, { left: 75, top: 37, str: 26 },
+        { left: 52, top: 38, str: 22 }
+      ];
+
+      let wishes = [];
+      let knownIds = new Set();
+      let firstLoad = true;
+      let selectedStyle = 'blossom';
+      let guestStyle = 'blossom';
+
+      const ornamentsLayer = document.getElementById('ornamentsLayer');
+      const wishCountEl = document.getElementById('wishCount');
+      const babyNameEl = document.getElementById('babyNameDisplay');
+      const guestBabyNameEl = document.getElementById('guestBabyName');
+      const toastEl = document.getElementById('toast');
+      const liveDot = document.getElementById('liveDot');
+      const liveText = document.getElementById('liveText');
+
+      function setLiveStatus(state, text) {
+        liveDot.className = 'live-dot ' + state;
+        liveText.textContent = text;
+      }
+
+      function updateCount() {
+        wishCountEl.textContent = wishes.length;
+      }
+
+      function getGuestUrl() {
+        const u = new URL(window.location.href);
+        u.search = '?mode=guest';
+        return u.toString();
+      }
+
+      // Editable Baby Name (synced to Firestore)
+      babyNameEl.addEventListener('click', () => {
+        const current = babyNameEl.textContent.trim();
+        const input = document.createElement('input');
+        input.type = 'text';
+        input.value = current;
+        input.maxLength = 32;
+        input.style.cssText = 'font:inherit; color:#a15269; font-weight:700; text-align:center; border:1.5px solid #c97f94; border-radius:8px; padding:0 8px; background:#fff; width:200px; outline:none;';
+        babyNameEl.replaceWith(input);
+        input.focus();
+        input.select();
+
+        const commit = async () => {
+          const val = input.value.trim() || 'Baby Sofia';
+          babyNameEl.textContent = val;
+          guestBabyNameEl.textContent = val;
+          input.replaceWith(babyNameEl);
+          try { await SETTINGS_DOC.set({ babyName: val }, { merge: true }); } catch (e) {}
+        };
+        input.addEventListener('blur', commit);
+        input.addEventListener('keydown', (e) => {
+          if (e.key === 'Enter') commit();
+          if (e.key === 'Escape') input.replaceWith(babyNameEl);
+        });
+      });
+
+      let toastTimer;
+      function showToast(msg) {
+        toastEl.textContent = msg;
+        toastEl.classList.add('show');
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => toastEl.classList.remove('show'), 2800);
+      }
+
+      function playChime() {
+        if (isGuest) return;
+        try {
+          const AudioCtx = window.AudioContext || window.webkitAudioContext;
+          if (!AudioCtx) return;
+          const ctx = new AudioCtx();
+          [523.25, 659.25, 783.99, 1046.5].forEach((freq, i) => {
+            const osc = ctx.createOscillator();
+            const gain = ctx.createGain();
+            osc.type = 'sine';
+            osc.frequency.value = freq;
+            const start = ctx.currentTime + i * 0.09;
+            gain.gain.setValueAtTime(0.0001, start);
+            gain.gain.exponentialRampToValueAtTime(0.09, start + 0.03);
+            gain.gain.exponentialRampToValueAtTime(0.0001, start + 1.5);
+            osc.connect(gain);
+            gain.connect(ctx.destination);
+            osc.start(start);
+            osc.stop(start + 1.6);
+          });
+        } catch (e) {}
+      }
+
+      function spawnBurst(x, y) {
+        const colors = ['#f9cad6', '#fff2be', '#cde3c8', '#ffe7ec', '#e5b85c'];
+        for (let i = 0; i < 16; i++) {
+          const p = document.createElement('div');
+          p.className = 'burst-petal';
+          const angle = (Math.PI * 2 * i) / 16 + Math.random() * 0.25;
+          const dist = 42 + Math.random() * 78;
+          p.style.left = `${x}px`;
+          p.style.top = `${y}px`;
+          p.style.background = colors[i % colors.length];
+          p.style.setProperty('--dx', `${Math.cos(angle) * dist}px`);
+          p.style.setProperty('--dy', `${Math.sin(angle) * dist}px`);
+          p.style.setProperty('--rot', `${(Math.random() - 0.5) * 320}deg`);
+          document.body.appendChild(p);
+          setTimeout(() => p.remove(), 1000);
+        }
+      }
+
+      function escapeHtml(str) {
+        return String(str)
+          .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+      }
+
+      function createOrnamentEl(wish, index, isNew = false) {
+        const anchor = ANCHOR_POINTS[index % ANCHOR_POINTS.length];
+        const ringOffset = Math.floor(index / ANCHOR_POINTS.length);
+        const left = anchor.left + (ringOffset ? (index % 2 === 0 ? -2.2 : 2.2) : 0);
+        const top = anchor.top + (ringOffset * 2.5);
+
+        const el = document.createElement('div');
+        el.className = isNew ? 'ornament pop-in' : 'ornament';
+        el.style.left = `${Math.max(14, Math.min(86, left))}%`;
+        el.style.top = `${Math.max(24, Math.min(58, top))}%`;
+        el.style.setProperty('--str-len', `${anchor.str + (index % 3) * 6}px`);
+        el.style.setProperty('--sway-dur', `${4 + (index % 4) * 0.7}s`);
+        el.style.setProperty('--sway-delay', `${-(index * 0.6)}s`);
+        el.style.setProperty('--ang-a', `${-(2.4 + (index % 3) * 0.8)}deg`);
+        el.style.setProperty('--ang-b', `${2.4 + (index % 3) * 0.8}deg`);
+
+        let bodyHtml = '';
+        if (wish.style === 'ribbon') {
+          const tint = index % 3 === 1 ? 'ribbon-sage' : (index % 3 === 2 ? 'ribbon-lav' : '');
+          bodyHtml = `<div class="tag-ribbon ${tint}"><div class="orn-sender">${escapeHtml(wish.sender)}</div><div class="orn-tag">${escapeHtml(wish.role || 'Guest')}</div></div>`;
+        } else if (wish.style === 'leaf') {
+          bodyHtml = `<div class="tag-leaf"><div class="orn-sender">${escapeHtml(wish.sender)}</div><div class="orn-tag">${escapeHtml(wish.role || 'Guest')}</div></div>`;
+        } else {
+          bodyHtml = `<div class="tag-blossom"><div class="tag-icon">🌸</div><div class="orn-sender">${escapeHtml(wish.sender)}</div><div class="orn-tag">${escapeHtml(wish.role || 'Guest')}</div></div>`;
+        }
+
+        el.innerHTML = `<div class="string-line"></div><div class="knot"></div>${bodyHtml}`;
+        el.addEventListener('click', () => openReader(wish));
+        return el;
+      }
+
+      function renderTreeOrnaments(newId = null) {
+        ornamentsLayer.innerHTML = '';
+        wishes.forEach((w, i) => {
+          const el = createOrnamentEl(w, i, w.id === newId);
+          ornamentsLayer.appendChild(el);
+          if (w.id === newId) {
+            const rect = el.getBoundingClientRect();
+            spawnBurst(rect.left + rect.width / 2, rect.top + 48);
+          }
+        });
+      }
+
+      function openModal(id) { document.getElementById(id).classList.add('open'); }
+      function closeModal(id) { document.getElementById(id).classList.remove('open'); }
+
+      document.querySelectorAll('[data-close]').forEach(btn => btn.addEventListener('click', () => closeModal(btn.dataset.close)));
+      document.querySelectorAll('.modal-backdrop').forEach(bd => bd.addEventListener('click', (e) => {
+        if (e.target === bd) bd.classList.remove('open');
+      }));
+
+      function openReader(wish) {
+        const badgeMap = { blossom: '🌸', ribbon: '🎀', leaf: '🍃' };
+        document.getElementById('readerBadge').textContent = badgeMap[wish.style] || '🌸';
+        document.getElementById('readerMessage').textContent = `“${wish.message}”`;
+        document.getElementById('readerSender').textContent = wish.sender;
+        document.getElementById('readerRole').textContent = wish.role || 'Guest';
+        openModal('readWishModal');
+      }
+
+      function renderAlbum() {
+        const grid = document.getElementById('albumGrid');
+        grid.innerHTML = '';
+        if (!wishes.length) {
+          grid.innerHTML = '<p style="grid-column:1/-1; text-align:center; color:#806868; padding:28px 0;">Wala pang wishes. I-click ang "+ Magdagdag ng Wish" para magsimula!</p>';
+          return;
+        }
+        [...wishes].reverse().forEach(w => {
+          const card = document.createElement('div');
+          card.className = 'album-item';
+          card.innerHTML = `<p>“${escapeHtml(w.message)}”</p><div class="album-meta"><span class="album-sender">${escapeHtml(w.sender)}</span><span class="album-tag">${escapeHtml(w.role || 'Guest')}</span></div>`;
+          card.addEventListener('click', () => openReader(w));
+          grid.appendChild(card);
+        });
+      }
+
+      document.querySelectorAll('#stylePicker .style-option').forEach(btn => btn.addEventListener('click', () => {
+        document.querySelectorAll('#stylePicker .style-option').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        selectedStyle = btn.dataset.style;
+      }));
+
+      document.querySelectorAll('#guestStylePicker .style-option').forEach(btn => btn.addEventListener('click', () => {
+        document.querySelectorAll('#guestStylePicker .style-option').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        guestStyle = btn.dataset.style;
+      }));
+
+      document.getElementById('wishForm').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const sender = document.getElementById('senderName').value.trim();
+        const role = document.getElementById('senderRole').value;
+        const message = document.getElementById('wishMessage').value.trim();
+        if (!sender || !message) return;
+        await WISHES_COL.add({
+          sender, role, style: selectedStyle, message,
+          createdAt: firebase.firestore.FieldValue.serverTimestamp()
+        });
+        e.target.reset();
+        closeModal('addWishModal');
+      });
+
+      document.getElementById('guestWishForm').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const sender = document.getElementById('gSenderName').value.trim();
+        const role = document.getElementById('gSenderRole').value;
+        const message = document.getElementById('gWishMessage').value.trim();
+        if (!sender || !message) return;
+        await WISHES_COL.add({
+          sender, role, style: guestStyle, message,
+          createdAt: firebase.firestore.FieldValue.serverTimestamp()
+        });
+        document.getElementById('guestWishForm').style.display = 'none';
+        document.getElementById('guestDone').style.display = 'block';
+      });
+
+      document.getElementById('guestAgainBtn').addEventListener('click', () => {
+        document.getElementById('guestWishForm').reset();
+        document.getElementById('guestWishForm').style.display = 'block';
+        document.getElementById('guestDone').style.display = 'none';
+      });
+
+      function saveKeepsake() {
+        const babyName = babyNameEl.textContent.trim();
+        const itemsHtml = wishes.map(w => `<div class="card"><p class="msg">“${escapeHtml(w.message)}”</p><div class="sender">— ${escapeHtml(w.sender)}</div><div class="role">${escapeHtml(w.role || 'Guest')}</div></div>`).join('');
+        const doc = `<!DOCTYPE html><html lang="en"><head><meta charset="UTF-8"><title>Wishing Tree Keepsake - ${escapeHtml(babyName)}</title><style>body{font-family:Georgia,serif;background:#fff9f2;color:#3c2f2f;margin:0;padding:40px 24px}.wrap{max-width:920px;margin:0 auto}h1{text-align:center;font-size:40px;margin:0 0 6px;color:#4a3533}.sub{text-align:center;font-family:system-ui,sans-serif;color:#8c6b6b;margin-bottom:36px;font-size:14px}.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:18px}.card{background:#fff;border:1px solid #efd8cc;border-radius:16px;padding:22px}.msg{font-size:17px;font-style:italic;line-height:1.45;margin:0 0 14px}.sender{font-family:system-ui,sans-serif;font-weight:700;color:#8b475c;font-size:14px}.role{font-family:system-ui,sans-serif;font-size:11px;text-transform:uppercase;letter-spacing:.08em;color:#8f7777;margin-top:2px}</style></head><body><div class="wrap"><h1>Wishing Tree — ${escapeHtml(babyName)}</h1><div class="sub">Baptism Keepsake Album &bull; ${wishes.length} Wishes</div><div class="grid">${itemsHtml}</div></div></body></html>`;
+        const blob = new Blob([doc], { type: 'text/html;charset=utf-8' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `Wishing-Tree-${babyName.replace(/\s+/g, '-')}-Keepsake.html`;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        URL.revokeObjectURL(url);
+        showToast('💾 Printable keepsake saved!');
+      }
+
+      function drawOfflineQr(canvas, text) {
+        const ctx = canvas.getContext('2d');
+        const size = canvas.width, modules = 25, cell = size / modules;
+        ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, size, size);
+        ctx.fillStyle = '#3c2f2f';
+        function finder(ox, oy) {
+          for (let r = 0; r < 7; r++) for (let c = 0; c < 7; c++) {
+            if (r === 0 || r === 6 || c === 0 || c === 6 || (r >= 2 && r <= 4 && c >= 2 && c <= 4)) {
+              ctx.fillRect((ox + c) * cell, (oy + r) * cell, cell + 0.3, cell + 0.3);
+            }
+          }
+        }
+        finder(1, 1); finder(modules - 8, 1); finder(1, modules - 8);
+        let seed = 2166136261;
+        for (let i = 0; i < text.length; i++) { seed ^= text.charCodeAt(i); seed = Math.imul(seed, 16777619); }
+        const nextBit = () => { seed ^= seed << 13; seed ^= seed >>> 17; seed ^= seed << 5; return (seed >>> 0) % 10 > 4; };
+        for (let r = 1; r < modules - 1; r++) for (let c = 1; c < modules - 1; c++) {
+          if ((r < 9 && c < 9) || (r < 9 && c >= modules - 9) || (r >= modules - 9 && c < 9)) continue;
+          if (nextBit()) ctx.fillRect(c * cell, r * cell, cell + 0.3, cell + 0.3);
+        }
+      }
+
+      document.getElementById('openAddWishBtn').addEventListener('click', () => openModal('addWishModal'));
+      document.getElementById('openAlbumBtn').addEventListener('click', () => { renderAlbum(); openModal('albumModal'); });
+      document.getElementById('openQrBtn').addEventListener('click', () => {
+        const url = getGuestUrl();
+        document.getElementById('qrUrlText').textContent = url;
+        drawOfflineQr(document.getElementById('qrCanvas'), url);
+        openModal('qrModal');
+      });
+      document.getElementById('copyGuestLinkBtn').addEventListener('click', () => {
+        navigator.clipboard?.writeText(getGuestUrl()).then(() => showToast('Guest link copied!'));
+      });
+      document.getElementById('saveKeepsakeBtn').addEventListener('click', saveKeepsake);
+      document.getElementById('albumSaveBtn').addEventListener('click', saveKeepsake);
+
+      document.getElementById('clearDemoBtn').addEventListener('click', async () => {
+        if (!confirm('Delete all wishes in Firestore?')) return;
+        const snap = await WISHES_COL.get();
+        const batch = db.batch();
+        snap.forEach(doc => batch.delete(doc.ref));
+        await batch.commit();
+        showToast('🧹 Handa na ang Wishing Tree para sa event!');
+      });
+
+      document.getElementById('fullscreenBtn').addEventListener('click', () => {
+        if (!document.fullscreenElement) document.documentElement.requestFullscreen?.().catch(() => {});
+        else document.exitFullscreen?.().catch(() => {});
+      });
+
+      document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape') ['addWishModal', 'readWishModal', 'albumModal', 'qrModal'].forEach(closeModal);
+      });
+
+      // Firestore real-time sync
+      SETTINGS_DOC.onSnapshot((doc) => {
+        if (doc.exists && doc.data().babyName) {
+          babyNameEl.textContent = doc.data().babyName;
+          guestBabyNameEl.textContent = doc.data().babyName;
+        }
+      }, () => {});
+
+      WISHES_COL.orderBy('createdAt', 'asc').onSnapshot((snap) => {
+        setLiveStatus('live', 'Live Synced');
+        const next = [];
+        let latestNew = null;
+        snap.forEach(doc => {
+          const data = { id: doc.id, ...doc.data() };
+          next.push(data);
+          if (!firstLoad && !knownIds.has(doc.id)) latestNew = data;
+        });
+        wishes = next;
+        updateCount();
+        renderTreeOrnaments(latestNew ? latestNew.id : null);
+        renderAlbum();
+        if (latestNew) {
+          playChime();
+          showToast(`🌸 Wish mula kay ${latestNew.sender} ay nakasabit na sa tree!`);
+        }
+        knownIds = new Set(wishes.map(w => w.id));
+        firstLoad = false;
+      }, () => setLiveStatus('err', 'Rules Blocked'));
+
+      // Ambient canvas
+      const canvas = document.getElementById('ambientCanvas');
+      const ctx = canvas.getContext('2d');
+      let motes = [], petals = [];
+
+      function resizeCanvas() {
+        canvas.width = window.innerWidth;
+        canvas.height = window.innerHeight;
+        motes = Array.from({ length: 28 }, () => ({ x: Math.random() * canvas.width, y: Math.random() * canvas.height, r: 1.8 + Math.random() * 3.5, vx: (Math.random() - 0.5) * 0.28, vy: -0.15 - Math.random() * 0.25, phase: Math.random() * Math.PI * 2 }));
+        petals = Array.from({ length: 14 }, () => ({ x: Math.random() * canvas.width, y: Math.random() * canvas.height, size: 5 + Math.random() * 6, vx: 0.35 + Math.random() * 0.45, vy: 0.5 + Math.random() * 0.65, rot: Math.random() * Math.PI * 2, vrot: (Math.random() - 0.5) * 0.03, color: Math.random() > 0.35 ? 'rgba(249, 200, 214, 0.72)' : 'rgba(255, 240, 244, 0.78)' }));
+      }
+
+      function animateAmbient() {
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        for (const m of motes) {
+          m.x += m.vx; m.y += m.vy; m.phase += 0.02;
+          if (m.y < -10) m.y = canvas.height + 10;
+          if (m.x < -10) m.x = canvas.width + 10;
+          if (m.x > canvas.width + 10) m.x = -10;
+          const a = 0.25 + (Math.sin(m.phase) * 0.5 + 0.5) * 0.55;
+          ctx.beginPath(); ctx.arc(m.x, m.y, m.r, 0, Math.PI * 2);
+          ctx.fillStyle = `rgba(255, 245, 198, ${a.toFixed(3)})`; ctx.fill();
+        }
+        for (const p of petals) {
+          p.x += p.vx + Math.sin(p.rot) * 0.25; p.y += p.vy; p.rot += p.vrot;
+          if (p.y > canvas.height + 20) { p.y = -15; p.x = Math.random() * canvas.width; }
+          if (p.x > canvas.width + 20) p.x = -15;
+          ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.rot); ctx.fillStyle = p.color;
+          ctx.beginPath(); ctx.ellipse(0, 0, p.size, p.size * 0.58, 0, 0, Math.PI * 2); ctx.fill(); ctx.restore();
+        }
+        requestAnimationFrame(animateAmbient);
+      }
+
+      window.addEventListener('resize', resizeCanvas);
+      window.onload = () => { resizeCanvas(); animateAmbient(); };
+    })();
+  </script>
+</body>
+</html>
