@@ -3,32 +3,56 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Sky Lantern — KaApps</title>
+  <title>Wishing Wall / Sky Lantern para kay Baby</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts: Dreamy Serif/Display & Clean Sans -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;0,700;1,500&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <!-- QR Code Library -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+  <!-- Tone.js for gentle chimes -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.8.49/Tone.min.js"></script>
+  <!-- Firebase Compat SDKs (live sync for kaapps_lantern_events) -->
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+
   <style>
     :root {
-      --font-display: 'Palatino Linotype', 'Book Antiqua', Georgia, 'Times New Roman', serif;
-      --font-sans: 'Segoe UI', system-ui, -apple-system, BlinkMacSystemFont, Roboto, sans-serif;
-      --ink: #3c2f2f;
-      --ink-soft: #6e5a5a;
-      --rose: #a15269;
+      --font-display: 'Cormorant Garamond', Georgia, serif;
+      --font-sans: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
     }
 
-    *, *::before, *::after { box-sizing: border-box; }
+    * {
+      box-sizing: border-box;
+    }
 
     html, body {
       margin: 0;
+      padding: 0;
       width: 100%;
       height: 100%;
       overflow: hidden;
       font-family: var(--font-sans);
-      color: var(--ink);
-      background: linear-gradient(180deg,
-        #2b2238 0%,
-        #5e3d56 36%,
-        #d98d7b 72%,
-        #f8d5a8 100%);
+      background: linear-gradient(180deg, #1b2240 0%, #2f2a57 38%, #5e446f 72%, #a66c86 100%);
+      color: #fef9f3;
+      user-select: none;
+    }
+
+    .font-display {
+      font-family: var(--font-display);
+    }
+
+    .sky-glow {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      background:
+        radial-gradient(circle at 20% 85%, rgba(255, 200, 162, 0.25) 0%, transparent 45%),
+        radial-gradient(circle at 80% 78%, rgba(244, 179, 206, 0.22) 0%, transparent 48%),
+        radial-gradient(circle at 50% 15%, rgba(190, 175, 255, 0.14) 0%, transparent 55%);
+      z-index: 0;
     }
 
     #skyCanvas {
@@ -36,291 +60,365 @@
       inset: 0;
       width: 100%;
       height: 100%;
+      pointer-events: none;
       z-index: 1;
     }
 
-    .live-badge {
+    .garden-silhouette {
       position: fixed;
-      top: 18px;
-      left: 20px;
-      z-index: 30;
-      display: inline-flex;
-      align-items: center;
-      gap: 7px;
-      padding: 6px 12px;
-      border-radius: 999px;
-      background: rgba(255, 250, 244, 0.88);
-      border: 1px solid rgba(140, 98, 72, 0.2);
-      font-size: 11.5px;
-      font-weight: 700;
-      color: var(--ink-soft);
-    }
-
-    .live-dot {
-      width: 8px;
-      height: 8px;
-      border-radius: 50%;
-      background: #16a34a;
-      box-shadow: 0 0 8px rgba(22, 163, 74, 0.7);
-    }
-
-    .back-home {
-      position: fixed;
-      top: 18px;
-      right: 20px;
-      z-index: 30;
-      text-decoration: none;
-      padding: 6px 13px;
-      border-radius: 999px;
-      background: rgba(255, 250, 244, 0.88);
-      border: 1px solid rgba(140, 98, 72, 0.2);
-      font-size: 12px;
-      font-weight: 700;
-      color: var(--ink);
-    }
-
-    .top-header {
-      position: fixed;
-      top: 56px;
+      bottom: 0;
       left: 0;
-      right: 0;
-      z-index: 20;
-      text-align: center;
+      width: 100%;
+      height: 14vh;
+      min-height: 80px;
       pointer-events: none;
-      padding: 0 16px;
+      z-index: 2;
+      opacity: 0.45;
     }
 
-    .title {
-      font-family: var(--font-display);
-      font-size: clamp(32px, 5vw, 54px);
-      margin: 0;
-      color: #fff7e6;
-      text-shadow: 0 4px 20px rgba(32, 18, 36, 0.55);
-    }
-
-    .subtitle {
-      margin: 6px 0 0;
-      color: #ffe8cf;
-      font-size: 14px;
-      font-weight: 600;
-      pointer-events: auto;
-    }
-
-    .event-name-edit {
-      display: inline-block;
-      color: #ffd89b;
-      font-weight: 700;
-      border-bottom: 1.5px dashed rgba(255, 216, 155, 0.75);
-      padding: 0 4px;
-      cursor: pointer;
-      border-radius: 6px;
-    }
-
-    .lanterns-layer {
+    #wishStage {
       position: fixed;
       inset: 0;
-      z-index: 10;
+      z-index: 5;
+      overflow: hidden;
       pointer-events: none;
     }
 
-    .lantern {
+    .floating-wish {
       position: absolute;
-      bottom: -140px;
-      left: var(--x, 50%);
-      width: 78px;
+      bottom: -240px;
       pointer-events: auto;
       cursor: pointer;
       display: flex;
       flex-direction: column;
       align-items: center;
-      animation: riseLantern var(--dur, 24s) linear infinite;
+      text-align: center;
+      will-change: transform, opacity;
+      transition: filter 0.3s ease, transform 0.3s ease;
+    }
+
+    .floating-wish:hover {
+      z-index: 50 !important;
+      filter: brightness(1.12) drop-shadow(0 0 24px rgba(255, 224, 150, 0.85));
+    }
+
+    .lantern-body {
+      position: relative;
+      width: 165px;
+      min-height: 155px;
+      padding: 18px 14px 24px;
+      border-radius: 36% 36% 24% 24% / 28% 28% 36% 36%;
+      background: radial-gradient(circle at 50% 72%, rgba(255, 250, 222, 0.98) 0%, rgba(255, 214, 153, 0.92) 48%, rgba(235, 148, 128, 0.86) 85%, rgba(196, 108, 126, 0.82) 100%);
+      box-shadow:
+        0 0 28px rgba(255, 206, 128, 0.58),
+        0 0 60px rgba(255, 165, 130, 0.28),
+        inset 0 -14px 26px rgba(255, 245, 200, 0.75);
+      color: #46232c;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      border: 1px solid rgba(255, 244, 214, 0.6);
+    }
+
+    .lantern-body::before {
+      content: '';
+      position: absolute;
+      bottom: -8px;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 58%;
+      height: 10px;
+      border-radius: 999px;
+      background: rgba(145, 76, 60, 0.85);
+      box-shadow: 0 2px 10px rgba(255, 220, 140, 0.8);
+    }
+
+    .lantern-glow-core {
+      position: absolute;
+      bottom: -2px;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 24px;
+      height: 18px;
+      border-radius: 50%;
+      background: radial-gradient(circle, #ffffff 0%, #ffe89e 55%, rgba(255, 180, 90, 0) 100%);
+      animation: flicker 2.6s ease-in-out infinite alternate;
+    }
+
+    @keyframes flicker {
+      0% { transform: translateX(-50%) scale(0.92); opacity: 0.82; }
+      100% { transform: translateX(-50%) scale(1.12); opacity: 1; }
+    }
+
+    .balloon-body {
+      position: relative;
+      width: 170px;
+      min-height: 175px;
+      padding: 20px 16px 26px;
+      border-radius: 50% 50% 48% 48% / 44% 44% 56% 56%;
+      color: #36223d;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      box-shadow:
+        0 14px 36px rgba(255, 210, 232, 0.35),
+        inset -10px -14px 26px rgba(255, 255, 255, 0.35),
+        inset 10px 12px 24px rgba(255, 255, 255, 0.55);
+      border: 1px solid rgba(255, 255, 255, 0.5);
+    }
+
+    .balloon-body::after {
+      content: '';
+      position: absolute;
+      bottom: -8px;
+      left: 50%;
+      transform: translateX(-50%);
+      border-left: 7px solid transparent;
+      border-right: 7px solid transparent;
+      border-bottom: 10px solid rgba(255, 255, 255, 0.75);
+    }
+
+    .balloon-string {
+      width: 1.5px;
+      height: 54px;
+      background: linear-gradient(180deg, rgba(255, 240, 245, 0.7), rgba(255, 240, 245, 0));
+      margin-top: 6px;
+    }
+
+    @keyframes floatUp {
+      0% {
+        transform: translate3d(0, 0, 0) rotate(var(--tilt-start, -2deg));
+        opacity: 0;
+      }
+      8% { opacity: 0.96; }
+      50% {
+        transform: translate3d(var(--sway-x, 26px), -58vh, 0) rotate(var(--tilt-mid, 2deg));
+      }
+      88% { opacity: 0.96; }
+      100% {
+        transform: translate3d(calc(var(--sway-x, 26px) * -0.6), -128vh, 0) rotate(var(--tilt-end, -1.5deg));
+        opacity: 0;
+      }
+    }
+
+    .animate-float {
+      animation: floatUp var(--duration, 26s) linear infinite;
       animation-delay: var(--delay, 0s);
     }
 
-    .lantern:hover { filter: brightness(1.12); z-index: 25; }
-
-    .lantern-body {
-      width: 66px;
-      height: 82px;
-      border-radius: 34% 34% 22% 22% / 45% 45% 24% 24%;
-      background: radial-gradient(circle at 50% 35%, #fff7c2 0%, #ffbe5c 58%, #e26d42 100%);
-      box-shadow: 0 0 28px rgba(255, 196, 92, 0.78);
-      border: 1px solid rgba(255, 245, 200, 0.75);
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      padding: 8px;
-      text-align: center;
-      font-size: 10px;
-      font-weight: 700;
-      color: #4a2414;
-      line-height: 1.15;
+    .glass-panel {
+      background: rgba(29, 26, 54, 0.62);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border: 1px solid rgba(255, 232, 214, 0.22);
+      box-shadow: 0 12px 36px rgba(12, 10, 28, 0.42);
     }
 
-    .lantern-flame {
-      width: 10px;
-      height: 12px;
+    .glass-modal {
+      background: linear-gradient(160deg, rgba(42, 34, 68, 0.94), rgba(28, 25, 52, 0.97));
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+      border: 1px solid rgba(255, 224, 200, 0.28);
+      box-shadow: 0 24px 70px rgba(0, 0, 0, 0.55);
+    }
+
+    .custom-scroll::-webkit-scrollbar { width: 6px; }
+    .custom-scroll::-webkit-scrollbar-track { background: rgba(255, 255, 255, 0.05); border-radius: 999px; }
+    .custom-scroll::-webkit-scrollbar-thumb { background: rgba(244, 198, 215, 0.4); border-radius: 999px; }
+
+    .sparkle-particle {
+      position: fixed;
+      width: 8px;
+      height: 8px;
       border-radius: 50%;
-      background: #fff3b0;
-      box-shadow: 0 0 12px #ffae34;
-      margin-top: 3px;
-    }
-
-    @keyframes riseLantern {
-      0% { transform: translate(-50%, 0) translateX(0); opacity: 0; }
-      10% { opacity: 1; }
-      50% { transform: translate(-50%, -52vh) translateX(var(--drift, 24px)); }
-      90% { opacity: 0.95; }
-      100% { transform: translate(-50%, -118vh) translateX(calc(var(--drift, 24px) * -0.5)); opacity: 0; }
-    }
-
-    .bottom-bar {
-      position: fixed;
-      bottom: 20px;
-      left: 50%;
-      transform: translateX(-50%);
-      z-index: 30;
-      display: flex;
-      align-items: center;
-      gap: 10px;
-    }
-
-    .btn-primary {
-      border: none;
-      cursor: pointer;
-      padding: 12px 22px;
-      border-radius: 999px;
-      background: linear-gradient(135deg, #f3a858 0%, #dc6b4b 100%);
-      color: #fff;
-      font-size: 14px;
-      font-weight: 700;
-      box-shadow: 0 10px 26px rgba(45, 18, 12, 0.35);
-    }
-
-    .pill {
-      padding: 9px 14px;
-      border-radius: 999px;
-      background: rgba(255, 250, 244, 0.88);
-      font-size: 12.5px;
-      font-weight: 700;
-      color: var(--ink);
-    }
-
-    .toast {
-      position: fixed;
-      top: 134px;
-      left: 50%;
-      transform: translateX(-50%) translateY(-8px);
-      z-index: 80;
-      background: rgba(34, 22, 38, 0.92);
-      color: #fff7e6;
-      padding: 9px 18px;
-      border-radius: 999px;
-      font-size: 12.5px;
-      font-weight: 600;
-      opacity: 0;
       pointer-events: none;
-      transition: opacity 0.25s ease, transform 0.25s ease;
-    }
-    .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
-
-    .modal-backdrop {
-      position: fixed;
-      inset: 0;
       z-index: 60;
-      background: rgba(28, 18, 30, 0.55);
-      backdrop-filter: blur(5px);
-      display: none;
-      align-items: center;
-      justify-content: center;
-      padding: 20px;
-    }
-    .modal-backdrop.open { display: flex; }
-
-    .modal-card {
-      position: relative;
-      width: 100%;
-      max-width: 440px;
-      background: #fffaf3;
-      border-radius: 22px;
-      padding: 26px;
-      box-shadow: 0 22px 54px rgba(0, 0, 0, 0.3);
+      animation: sparkleBurst 0.9s ease-out forwards;
     }
 
-    .modal-close {
-      position: absolute;
-      top: 12px;
-      right: 12px;
-      width: 32px;
-      height: 32px;
-      border-radius: 50%;
-      border: 1px solid #e4d2c6;
-      background: #fff;
+    @keyframes sparkleBurst {
+      0% { transform: translate(0, 0) scale(1); opacity: 1; }
+      100% { transform: translate(var(--dx), var(--dy)) scale(0); opacity: 0; }
+    }
+
+    .wish-clamp {
+      display: -webkit-box;
+      -webkit-line-clamp: 4;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+    }
+
+    .modal-backdrop { transition: opacity 0.25s ease; }
+    .modal-backdrop.hidden-modal { opacity: 0; pointer-events: none; }
+
+    .event-edit {
       cursor: pointer;
+      border-bottom: 1px dashed rgba(253, 230, 138, 0.7);
+      padding: 0 3px;
+      border-radius: 4px;
     }
-
-    .form-group { margin-bottom: 14px; }
-    .form-group label { display: block; font-size: 12.5px; font-weight: 700; margin-bottom: 6px; }
-    .form-control {
-      width: 100%;
-      padding: 10px 12px;
-      border-radius: 12px;
-      border: 1.5px solid #e4d2c6;
-      font-family: inherit;
-      font-size: 14px;
-    }
+    .event-edit:hover { background: rgba(255, 255, 255, 0.12); }
   </style>
 </head>
 <body>
+  <div class="sky-glow"></div>
   <canvas id="skyCanvas"></canvas>
 
-  <div class="live-badge">
-    <span class="live-dot"></span>
-    <span id="liveText">Syncing...</span>
-  </div>
-  <a class="back-home" href="../index.html">← Welcome</a>
+  <svg class="garden-silhouette" viewBox="0 0 1440 160" preserveAspectRatio="none" xmlns="http://www.w3.org/2000/svg">
+    <path d="M0,120 C240,40 480,150 720,90 C960,30 1200,130 1440,70 L1440,160 L0,160 Z" fill="#181530" />
+    <path d="M0,135 C300,85 580,155 880,105 C1140,60 1300,125 1440,105 L1440,160 L0,160 Z" fill="#120f24" />
+  </svg>
 
-  <header class="top-header">
-    <h1 class="title">🏮 Sky Lantern</h1>
-    <p class="subtitle">
-      Event:
-      <span id="eventLabel" class="event-name-edit" title="I-click para palitan ang event at gumawa ng bagong bucket">Baby Sofia</span>
-    </p>
+  <main id="wishStage" aria-label="Floating lanterns display"></main>
+
+  <!-- Top Header Overlay -->
+  <header class="fixed top-0 left-0 right-0 z-20 px-4 sm:px-8 pt-5 pb-3 flex items-start justify-between gap-3 pointer-events-none">
+    <div class="pointer-events-auto">
+      <div class="inline-flex flex-wrap items-center gap-2 px-3 py-1 rounded-full bg-white/10 backdrop-blur-md border border-white/15 text-[11px] sm:text-xs tracking-widest uppercase text-amber-200/95 mb-1.5">
+        <span>✨ Binyag &amp; Blessing</span>
+        <span class="opacity-50">&bull;</span>
+        <span id="eventNameDisplay" class="event-edit normal-case tracking-normal font-semibold text-amber-100" title="I-click para palitan ang event bucket">Baby Sofia</span>
+      </div>
+      <h1 class="font-display text-3xl sm:text-5xl md:text-6xl font-semibold tracking-wide text-transparent bg-clip-text bg-gradient-to-r from-amber-100 via-rose-100 to-purple-100 drop-shadow-[0_2px_18px_rgba(255,214,170,0.35)] leading-tight">
+        Wishing Wall para kay Baby
+      </h1>
+      <p class="text-xs sm:text-sm text-rose-100/80 mt-0.5 font-normal">
+        I-click ang bawat lantern para basahin &bull; Live sync sa <code class="text-amber-200/90">kaapps_lantern_events</code>
+      </p>
+    </div>
+
+    <div class="flex items-center gap-2 sm:gap-3 pointer-events-auto shrink-0">
+      <a href="../index.html" class="glass-panel hover:bg-white/15 active:scale-95 transition-all rounded-full px-3.5 py-2 sm:py-2.5 text-xs sm:text-sm font-medium text-rose-100">
+        ← Welcome
+      </a>
+
+      <button id="openQrBtn" class="glass-panel hover:bg-white/15 active:scale-95 transition-all rounded-full px-3.5 sm:px-4 py-2 sm:py-2.5 flex items-center gap-2 text-xs sm:text-sm font-medium text-amber-100">
+        <svg class="w-4 h-4 sm:w-5 sm:h-5 text-amber-200" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M3.75 4.875c0-.621.504-1.125 1.125-1.125h4.5c.621 0 1.125.504 1.125 1.125v4.5c0 .621-.504 1.125-1.125 1.125h-4.5A1.125 1.125 0 0 1 3.75 9.375v-4.5ZM3.75 14.625c0-.621.504-1.125 1.125-1.125h4.5c.621 0 1.125.504 1.125 1.125v4.5c0 .621-.504 1.125-1.125 1.125h-4.5a1.125 1.125 0 0 1-1.125-1.125v-4.5ZM13.5 4.875c0-.621.504-1.125 1.125-1.125h4.5c.621 0 1.125.504 1.125 1.125v4.5c0 .621-.504 1.125-1.125 1.125h-4.5A1.125 1.125 0 0 1 13.5 9.375v-4.5ZM13.5 14.625h2.25v2.25H13.5v-2.25ZM18 14.625h2.25v2.25H18v-2.25ZM15.75 16.875H18v2.25h-2.25v-2.25ZM18 19.125h2.25V21H18v-1.875ZM13.5 19.125h2.25V21H13.5v-1.875Z" />
+        </svg>
+        <span class="hidden sm:inline">Show QR</span>
+      </button>
+
+      <button id="openAddWishBtn" class="bg-gradient-to-r from-amber-200 via-rose-200 to-purple-200 hover:brightness-105 active:scale-95 transition-all text-slate-900 font-semibold rounded-full px-4 sm:px-6 py-2 sm:py-2.5 text-xs sm:text-sm shadow-[0_6px_25px_rgba(255,200,190,0.45)] flex items-center gap-2">
+        <span>+ Magdagdag ng Wish</span>
+      </button>
+    </div>
   </header>
 
-  <div class="toast" id="toast">Updated</div>
-
-  <div class="lanterns-layer" id="lanternsLayer"></div>
-
-  <div class="bottom-bar">
-    <button class="btn-primary" id="openLaunchBtn">✨ Magpalipad ng Lantern</button>
-    <div class="pill"><span id="lanternCount">0</span> lanterns</div>
+  <!-- Wish & Sync Counter Badge (Bottom-Left) -->
+  <div class="fixed bottom-4 left-4 sm:bottom-6 sm:left-8 z-20 glass-panel rounded-full px-3.5 py-2 flex items-center gap-2 text-xs text-amber-100/90">
+    <span id="liveDot" class="w-2 h-2 rounded-full bg-amber-300 animate-pulse"></span>
+    <span><strong id="wishCount">0</strong> Lanterns</span>
+    <span class="opacity-50">&bull;</span>
+    <span id="liveSlugText" class="text-rose-100/80">Syncing...</span>
   </div>
 
-  <div class="modal-backdrop" id="launchModal">
-    <div class="modal-card">
-      <button class="modal-close" id="closeLaunchBtn">✕</button>
-      <h2 style="font-family:var(--font-display); margin:0 0 14px;">Magpalipad ng Lantern</h2>
-      <form id="lanternForm">
-        <div class="form-group">
-          <label for="senderInput">Pangalan *</label>
-          <input id="senderInput" class="form-control" type="text" required maxlength="36" placeholder="Hal. Ninang Joy" />
+  <!-- Compact Toolbar (Bottom-Right) -->
+  <nav class="fixed bottom-4 right-4 sm:bottom-6 sm:right-8 z-20 glass-panel rounded-full p-1.5 flex items-center gap-1 sm:gap-1.5" aria-label="Controls">
+    <button id="toggleThemeBtn" title="Switch Theme: Lanterns / Balloons" class="hover:bg-white/15 active:scale-95 transition-all rounded-full px-3 py-1.5 text-xs font-medium text-amber-100 flex items-center gap-1.5">
+      <span id="themeIcon">🏮</span>
+      <span id="themeLabel" class="hidden md:inline">Lanterns</span>
+    </button>
+    <div class="w-px h-4 bg-white/15"></div>
+    <button id="viewAllBtn" title="View All Wishes" class="hover:bg-white/15 active:scale-95 transition-all rounded-full px-3 py-1.5 text-xs font-medium text-rose-100 flex items-center gap-1.5">
+      <span>📖</span>
+      <span class="hidden md:inline">View All</span>
+    </button>
+    <button id="downloadKeepsakeBtn" title="Download Printable Keepsake" class="hover:bg-white/15 active:scale-95 transition-all rounded-full px-3 py-1.5 text-xs font-medium text-purple-100 flex items-center gap-1.5">
+      <span>💾</span>
+      <span class="hidden md:inline">Keepsake</span>
+    </button>
+    <button id="fullscreenBtn" title="Toggle Fullscreen" class="hover:bg-white/15 active:scale-95 transition-all rounded-full px-2.5 py-1.5 text-xs font-medium text-white/90">
+      <span id="fsIcon">⛶</span>
+    </button>
+  </nav>
+
+  <!-- Toast Notification -->
+  <div id="toast" class="fixed top-24 left-1/2 -translate-x-1/2 z-50 glass-panel rounded-full px-5 py-2.5 text-sm text-amber-100 font-medium opacity-0 pointer-events-none transition-opacity duration-300 shadow-xl">
+    Wish added!
+  </div>
+
+  <!-- MODAL 1: Add a Wish / Lantern -->
+  <div id="addWishModal" class="modal-backdrop hidden-modal fixed inset-0 z-40 bg-slate-950/60 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="glass-modal rounded-3xl w-full max-w-md p-6 sm:p-7 relative">
+      <button data-close="addWishModal" class="absolute top-4 right-4 w-8 h-8 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center text-white/80 transition">✕</button>
+      <div class="text-center mb-5">
+        <p class="text-xs uppercase tracking-widest text-amber-200/90 mb-1">Magpadala ng Pagpapala</p>
+        <h2 class="font-display text-3xl sm:text-4xl font-semibold text-white">Leave a Wish</h2>
+      </div>
+      <form id="wishForm" class="space-y-4">
+        <div>
+          <label for="senderName" class="block text-xs font-medium text-rose-100/90 mb-1.5">Iyong Pangalan (Sender Name) *</label>
+          <input id="senderName" type="text" required maxlength="40" placeholder="Hal. Ninang Joy, Tito Mark" class="w-full rounded-xl bg-white/10 border border-white/20 px-4 py-2.5 text-sm text-white placeholder-white/40 focus:outline-none focus:border-amber-200 focus:ring-1 focus:ring-amber-200" />
         </div>
-        <div class="form-group">
-          <label for="messageInput">Wish / Dasal *</label>
-          <textarea id="messageInput" class="form-control" rows="3" required maxlength="240" placeholder="Isulat ang iyong hiling..."></textarea>
+        <div>
+          <label for="senderTag" class="block text-xs font-medium text-rose-100/90 mb-1.5">Relasyon / Role (Optional)</label>
+          <input id="senderTag" type="text" maxlength="30" placeholder="Hal. Ninong, Lolo & Lola, Family Friend" class="w-full rounded-xl bg-white/10 border border-white/20 px-4 py-2.5 text-sm text-white placeholder-white/40 focus:outline-none focus:border-amber-200 focus:ring-1 focus:ring-amber-200" />
         </div>
-        <button type="submit" class="btn-primary" style="width:100%;">🏮 Paliparin</button>
+        <div>
+          <label for="wishMessage" class="block text-xs font-medium text-rose-100/90 mb-1.5">Wish o Mensahe para kay Baby *</label>
+          <textarea id="wishMessage" required rows="4" maxlength="260" placeholder="Nawa'y lumaki kang malusog, masayahin, at laging gabayan ng Diyos..." class="w-full rounded-xl bg-white/10 border border-white/20 px-4 py-2.5 text-sm text-white placeholder-white/40 focus:outline-none focus:border-amber-200 focus:ring-1 focus:ring-amber-200 resize-none"></textarea>
+          <div class="text-right text-[11px] text-white/50 mt-1"><span id="charCount">0</span>/260</div>
+        </div>
+        <button type="submit" class="w-full py-3 rounded-xl bg-gradient-to-r from-amber-200 via-rose-200 to-purple-200 hover:brightness-105 active:scale-[0.98] transition text-slate-900 font-semibold text-sm shadow-lg">
+          🏮 Paliparin ang Lantern
+        </button>
       </form>
     </div>
   </div>
 
-  <div class="modal-backdrop" id="readerModal">
-    <div class="modal-card" style="text-align:center;">
-      <button class="modal-close" id="closeReaderBtn">✕</button>
-      <div style="font-size:32px; margin-bottom:8px;">🏮</div>
-      <p id="readerMsg" style="font-family:var(--font-display); font-style:italic; font-size:22px; margin:0 0 14px;"></p>
-      <div id="readerSender" style="font-weight:700; color:var(--rose);"></div>
+  <!-- MODAL 2: Highlighted Single Wish Reader -->
+  <div id="readWishModal" class="modal-backdrop hidden-modal fixed inset-0 z-40 bg-slate-950/65 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="glass-modal rounded-3xl w-full max-w-lg p-7 sm:p-10 text-center relative border-amber-200/40">
+      <button data-close="readWishModal" class="absolute top-4 right-4 w-9 h-9 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center text-white/80 transition">✕</button>
+      <div class="text-3xl mb-3" id="readWishEmoji">🏮</div>
+      <p id="readWishText" class="font-display text-2xl sm:text-3xl md:text-4xl italic leading-snug text-amber-50 mb-6"></p>
+      <div class="w-16 h-px bg-gradient-to-r from-transparent via-amber-200/60 to-transparent mx-auto mb-4"></div>
+      <div id="readWishSender" class="text-base sm:text-lg font-semibold text-amber-200"></div>
+      <div id="readWishTag" class="text-xs uppercase tracking-widest text-rose-200/80 mt-0.5"></div>
+      <div class="mt-6">
+        <button id="deleteReaderBtn" type="button" class="px-4 py-1.5 rounded-full bg-rose-500/20 hover:bg-rose-500/35 border border-rose-300/30 text-xs font-medium text-rose-100 transition">
+          🗑️ Delete Lantern
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL 3: QR Code Display for Guests -->
+  <div id="qrModal" class="modal-backdrop hidden-modal fixed inset-0 z-40 bg-slate-950/70 backdrop-blur-md flex items-center justify-center p-4">
+    <div class="glass-modal rounded-3xl w-full max-w-sm p-7 text-center relative">
+      <button data-close="qrModal" class="absolute top-4 right-4 w-8 h-8 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center text-white/80 transition">✕</button>
+      <p class="text-xs uppercase tracking-widest text-amber-200/90 mb-1">Welcome, Guests!</p>
+      <h2 class="font-display text-3xl font-semibold text-white mb-2">Magpadala ng Wish</h2>
+      <p class="text-sm text-rose-100/85 mb-5">I-scan para magpalipad ng lantern kay Baby! ✨</p>
+      <div class="bg-white p-4 rounded-2xl inline-flex items-center justify-center shadow-2xl mx-auto mb-4">
+        <div id="qrcode"></div>
+      </div>
+      <p id="qrUrlText" class="text-[11px] text-white/55 break-all px-2"></p>
+    </div>
+  </div>
+
+  <!-- MODAL 4: View All Wishes Grid -->
+  <div id="allWishesModal" class="modal-backdrop hidden-modal fixed inset-0 z-40 bg-slate-950/70 backdrop-blur-md flex items-center justify-center p-4">
+    <div class="glass-modal rounded-3xl w-full max-w-4xl max-h-[85vh] flex flex-col p-6 sm:p-8 relative">
+      <button data-close="allWishesModal" class="absolute top-5 right-5 w-9 h-9 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center text-white/80 transition">✕</button>
+      <div class="mb-5 pr-10 flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <p class="text-xs uppercase tracking-widest text-amber-200/90">Digital Keepsake Album</p>
+          <h2 class="font-display text-3xl sm:text-4xl font-semibold text-white">Lahat ng Lantern Wishes</h2>
+        </div>
+        <div class="flex items-center gap-2">
+          <button id="downloadFromModalBtn" class="px-4 py-2 rounded-full bg-white/10 hover:bg-white/20 border border-white/20 text-xs font-medium text-amber-100 transition">
+            💾 Download Printable HTML
+          </button>
+          <button id="clearLanternsBtn" class="px-4 py-2 rounded-full bg-rose-500/20 hover:bg-rose-500/35 border border-rose-300/30 text-xs font-medium text-rose-100 transition">
+            🧹 Clear Bucket
+          </button>
+        </div>
+      </div>
+      <div id="allWishesGrid" class="custom-scroll overflow-y-auto grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 pr-1"></div>
     </div>
   </div>
 
@@ -339,29 +437,69 @@
       const db = firebase.firestore();
 
       // Hiwalay na collection para sa Sky Lantern ng kaapps.vercel.app
-      // Structure:
       //   kaapps_lantern_events/_active -> { activeSlug, eventName, updatedAt }
       //   kaapps_lantern_events/{slug}/meta/main -> { eventName }
       //   kaapps_lantern_events/{slug}/lanterns/{lanternId}
       const EVENTS_COL = db.collection('kaapps_lantern_events');
       const ACTIVE_DOC = EVENTS_COL.doc('_active');
 
-      const layer = document.getElementById('lanternsLayer');
-      const countEl = document.getElementById('lanternCount');
-      let eventLabel = document.getElementById('eventLabel');
-      const liveText = document.getElementById('liveText');
-      const toastEl = document.getElementById('toast');
+      const THEME_KEY = 'kaapps_lantern_theme_v1';
 
+      const BALLOON_PALETTES = [
+        'radial-gradient(circle at 35% 30%, #fff6f9 0%, #f9c8d9 52%, #e89bb8 100%)',
+        'radial-gradient(circle at 35% 30%, #f8f5ff 0%, #d8c8ff 52%, #b59cf0 100%)',
+        'radial-gradient(circle at 35% 30%, #fffbf0 0%, #ffe6b8 52%, #f5c27a 100%)',
+        'radial-gradient(circle at 35% 30%, #f0fbff 0%, #c7e8ff 52%, #9ac7eb 100%)',
+        'radial-gradient(circle at 35% 30%, #fff5f2 0%, #ffd4c9 52%, #f0a797 100%)'
+      ];
+
+      let wishes = [];
+      let knownIds = new Set();
+      let firstLoad = true;
       let currentSlug = 'baby-sofia';
       let unsubMeta = null;
       let unsubLanterns = null;
-      let toastTimer = null;
+      let activeReaderId = null;
+      let currentTheme = 'lanterns';
 
+      const wishStage = document.getElementById('wishStage');
+      const wishCountEl = document.getElementById('wishCount');
+      const liveDot = document.getElementById('liveDot');
+      const liveSlugText = document.getElementById('liveSlugText');
+      let eventNameEl = document.getElementById('eventNameDisplay');
+      const toastEl = document.getElementById('toast');
+      const themeIcon = document.getElementById('themeIcon');
+      const themeLabel = document.getElementById('themeLabel');
+
+      try {
+        const savedTheme = localStorage.getItem(THEME_KEY);
+        if (savedTheme === 'lanterns' || savedTheme === 'balloons') currentTheme = savedTheme;
+      } catch (e) {}
+
+      function updateThemeUI() {
+        if (currentTheme === 'lanterns') {
+          themeIcon.textContent = '🏮';
+          themeLabel.textContent = 'Lanterns';
+        } else {
+          themeIcon.textContent = '🎈';
+          themeLabel.textContent = 'Balloons';
+        }
+      }
+      updateThemeUI();
+
+      let toastTimer;
       function showToast(msg) {
         toastEl.textContent = msg;
-        toastEl.classList.add('show');
+        toastEl.style.opacity = '1';
         clearTimeout(toastTimer);
-        toastTimer = setTimeout(() => toastEl.classList.remove('show'), 2800);
+        toastTimer = setTimeout(() => { toastEl.style.opacity = '0'; }, 2800);
+      }
+
+      function setLiveStatus(state, text) {
+        liveSlugText.textContent = text;
+        liveDot.className = 'w-2 h-2 rounded-full ' + (
+          state === 'live' ? 'bg-emerald-400' : state === 'err' ? 'bg-rose-400' : 'bg-amber-300 animate-pulse'
+        );
       }
 
       function slugifyEventName(name) {
@@ -381,63 +519,229 @@
         return EVENTS_COL.doc(slug).collection('meta').doc('main');
       }
 
-      function escapeHtml(s) {
-        return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+      function playSoftChime() {
+        try {
+          if (typeof Tone === 'undefined') return;
+          if (Tone.context.state !== 'running') Tone.start();
+          const synth = new Tone.PolySynth(Tone.Synth, {
+            oscillator: { type: 'sine' },
+            envelope: { attack: 0.04, decay: 0.4, sustain: 0.1, release: 1.8 }
+          }).toDestination();
+          synth.volume.value = -14;
+          const now = Tone.now();
+          synth.triggerAttackRelease('C6', '0.8', now);
+          synth.triggerAttackRelease('E6', '0.8', now + 0.12);
+          synth.triggerAttackRelease('G6', '1.2', now + 0.24);
+        } catch (e) {}
       }
 
-      function renderLanterns(items) {
-        layer.innerHTML = '';
-        countEl.textContent = items.length;
-        items.forEach((item, i) => {
-          const el = document.createElement('div');
-          el.className = 'lantern';
-          el.style.setProperty('--x', `${10 + ((i * 19) % 80)}%`);
-          el.style.setProperty('--dur', `${20 + (i % 6) * 3.5}s`);
-          el.style.setProperty('--delay', `${-(i * 2.4)}s`);
-          el.style.setProperty('--drift', `${i % 2 === 0 ? 28 : -28}px`);
-          el.innerHTML = `
-            <div class="lantern-body">${escapeHtml(item.sender || 'Guest')}</div>
-            <div class="lantern-flame"></div>
+      function spawnSparkles(x, y) {
+        const colors = ['#ffe9a8', '#ffd1e3', '#e0ccff', '#ffffff'];
+        for (let i = 0; i < 18; i++) {
+          const p = document.createElement('div');
+          p.className = 'sparkle-particle';
+          const angle = (Math.PI * 2 * i) / 18 + Math.random() * 0.2;
+          const dist = 50 + Math.random() * 90;
+          p.style.left = `${x}px`;
+          p.style.top = `${y}px`;
+          p.style.background = colors[i % colors.length];
+          p.style.setProperty('--dx', `${Math.cos(angle) * dist}px`);
+          p.style.setProperty('--dy', `${Math.sin(angle) * dist}px`);
+          document.body.appendChild(p);
+          setTimeout(() => p.remove(), 950);
+        }
+      }
+
+      function escapeHtml(str) {
+        return String(str)
+          .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+      }
+
+      function createFloatingWishElement(wish, index, isNew = false) {
+        const el = document.createElement('div');
+        el.className = 'floating-wish animate-float';
+
+        const laneCount = Math.max(4, Math.min(8, Math.floor(window.innerWidth / 190)));
+        const lane = isNew ? Math.floor(Math.random() * laneCount) : index % laneCount;
+        const baseLeft = 6 + (lane / laneCount) * 80;
+        const jitter = (Math.random() - 0.5) * 8;
+        const leftPercent = Math.max(3, Math.min(84, baseLeft + jitter));
+
+        const duration = isNew ? 22 : 24 + Math.random() * 14;
+        const delay = isNew ? 0 : -(Math.random() * duration);
+        const swayX = (Math.random() - 0.5) * 60;
+        const scale = 0.88 + Math.random() * 0.2;
+
+        el.style.left = `${leftPercent}%`;
+        el.style.setProperty('--duration', `${duration}s`);
+        el.style.setProperty('--delay', `${delay}s`);
+        el.style.setProperty('--sway-x', `${swayX}px`);
+        el.style.setProperty('--tilt-start', `${(Math.random() - 0.5) * 6}deg`);
+        el.style.setProperty('--tilt-mid', `${(Math.random() - 0.5) * 6}deg`);
+        el.style.setProperty('--tilt-end', `${(Math.random() - 0.5) * 6}deg`);
+        el.style.zIndex = String(10 + Math.floor(Math.random() * 15));
+
+        const body = document.createElement('div');
+        body.style.transform = `scale(${scale})`;
+
+        if (currentTheme === 'lanterns') {
+          body.className = 'lantern-body';
+          body.innerHTML = `
+            <p class="wish-clamp text-[11px] sm:text-xs font-medium leading-snug mb-2">“${escapeHtml(wish.message || '')}”</p>
+            <div class="text-[10px] sm:text-[11px] font-bold tracking-wide text-rose-950/90">— ${escapeHtml(wish.sender || 'Guest')}</div>
+            <div class="lantern-glow-core"></div>
           `;
-          el.addEventListener('click', () => {
-            document.getElementById('readerMsg').textContent = `“${item.message || ''}”`;
-            document.getElementById('readerSender').textContent = item.sender || 'Guest';
-            document.getElementById('readerModal').classList.add('open');
-          });
-          layer.appendChild(el);
+          el.appendChild(body);
+        } else {
+          body.className = 'balloon-body';
+          body.style.background = BALLOON_PALETTES[index % BALLOON_PALETTES.length];
+          body.innerHTML = `
+            <p class="wish-clamp text-[11px] sm:text-xs font-medium leading-snug mb-2">“${escapeHtml(wish.message || '')}”</p>
+            <div class="text-[10px] sm:text-[11px] font-bold tracking-wide text-purple-950/90">— ${escapeHtml(wish.sender || 'Guest')}</div>
+          `;
+          const str = document.createElement('div');
+          str.className = 'balloon-string';
+          el.appendChild(body);
+          el.appendChild(str);
+        }
+
+        el.addEventListener('click', () => openReadWish(wish));
+        return el;
+      }
+
+      function renderFloatingStage(newId = null) {
+        wishStage.innerHTML = '';
+        wishes.forEach((wish, i) => {
+          const isNew = wish.id === newId;
+          const el = createFloatingWishElement(wish, i, isNew);
+          wishStage.appendChild(el);
+          if (isNew) {
+            spawnSparkles(window.innerWidth / 2, window.innerHeight * 0.72);
+          }
         });
       }
 
-      function bindLanterns(slug) {
+      function openModal(id) { document.getElementById(id).classList.remove('hidden-modal'); }
+      function closeModal(id) {
+        document.getElementById(id).classList.add('hidden-modal');
+        if (id === 'readWishModal') activeReaderId = null;
+      }
+
+      document.querySelectorAll('[data-close]').forEach(btn => btn.addEventListener('click', () => closeModal(btn.dataset.close)));
+      document.querySelectorAll('.modal-backdrop').forEach(backdrop => {
+        backdrop.addEventListener('click', (e) => { if (e.target === backdrop) closeModal(backdrop.id); });
+      });
+
+      function openReadWish(wish) {
+        activeReaderId = wish.id;
+        document.getElementById('readWishEmoji').textContent = currentTheme === 'lanterns' ? '🏮' : '🎈';
+        document.getElementById('readWishText').textContent = `“${wish.message || ''}”`;
+        document.getElementById('readWishSender').textContent = wish.sender || 'Guest';
+        const tagEl = document.getElementById('readWishTag');
+        if (wish.tag && wish.tag.trim()) {
+          tagEl.textContent = wish.tag;
+          tagEl.style.display = 'block';
+        } else {
+          tagEl.style.display = 'none';
+        }
+        openModal('readWishModal');
+      }
+
+      async function deleteLantern(id, sender = 'this lantern') {
+        if (!id) return;
+        if (!confirm(`Delete lantern mula kay ${sender}?`)) return;
+        try {
+          await lanternsColForSlug(currentSlug).doc(id).delete();
+          if (activeReaderId === id) {
+            activeReaderId = null;
+            closeModal('readWishModal');
+          }
+          showToast('🗑️ Lantern deleted.');
+        } catch (err) {
+          console.error(err);
+          showToast('Hindi na-delete — i-check ang Firestore rules.');
+        }
+      }
+
+      document.getElementById('deleteReaderBtn').addEventListener('click', () => {
+        const current = wishes.find(w => w.id === activeReaderId);
+        deleteLantern(activeReaderId, current?.sender || 'this lantern');
+      });
+
+      function renderAllWishesGrid() {
+        const grid = document.getElementById('allWishesGrid');
+        grid.innerHTML = '';
+        if (!wishes.length) {
+          grid.innerHTML = '<p class="col-span-full text-center text-rose-100/70 py-8">Wala pang lanterns sa bucket na ito.</p>';
+          return;
+        }
+        [...wishes].reverse().forEach((wish) => {
+          const card = document.createElement('div');
+          card.className = 'rounded-2xl bg-white/10 border border-white/15 p-5 flex flex-col justify-between hover:bg-white/15 transition cursor-pointer';
+          card.innerHTML = `
+            <p class="font-display text-xl italic text-amber-50 leading-snug mb-4">“${escapeHtml(wish.message || '')}”</p>
+            <div class="pt-3 border-t border-white/10 flex items-end justify-between gap-2">
+              <div>
+                <div class="text-sm font-semibold text-amber-200">${escapeHtml(wish.sender || 'Guest')}</div>
+                ${wish.tag ? `<div class="text-[11px] uppercase tracking-wider text-rose-200/75">${escapeHtml(wish.tag)}</div>` : ''}
+              </div>
+              <button type="button" class="del-btn px-2.5 py-1 rounded-full bg-rose-500/20 hover:bg-rose-500/35 text-[11px] text-rose-100">Delete</button>
+            </div>
+          `;
+          card.addEventListener('click', () => openReadWish(wish));
+          card.querySelector('.del-btn').addEventListener('click', (e) => {
+            e.stopPropagation();
+            deleteLantern(wish.id, wish.sender);
+          });
+          grid.appendChild(card);
+        });
+      }
+
+      function bindLanternListeners(slug) {
         currentSlug = slug;
+        firstLoad = true;
+        knownIds = new Set();
+
         if (unsubMeta) unsubMeta();
         if (unsubLanterns) unsubLanterns();
 
         unsubMeta = metaDocForSlug(slug).onSnapshot((doc) => {
           if (doc.exists && doc.data().eventName) {
-            eventLabel.textContent = doc.data().eventName;
+            eventNameEl.textContent = doc.data().eventName;
           }
         }, () => {});
 
         unsubLanterns = lanternsColForSlug(slug)
           .orderBy('createdAt', 'asc')
           .onSnapshot((snap) => {
-            liveText.textContent = `Lantern: ${slug}`;
-            const items = [];
-            snap.forEach(d => items.push({ id: d.id, ...d.data() }));
-            renderLanterns(items);
-          }, () => {
-            liveText.textContent = 'Rules Blocked';
-          });
+            setLiveStatus('live', slug);
+            const next = [];
+            let latestNew = null;
+            snap.forEach((doc) => {
+              const item = { id: doc.id, ...doc.data() };
+              next.push(item);
+              if (!firstLoad && !knownIds.has(doc.id)) latestNew = item;
+            });
+            wishes = next;
+            wishCountEl.textContent = wishes.length;
+            renderFloatingStage(latestNew ? latestNew.id : null);
+            renderAllWishesGrid();
+            if (latestNew) {
+              playSoftChime();
+              showToast(`🏮 Lantern mula kay ${latestNew.sender || 'Guest'} ay lumilipad na!`);
+            }
+            knownIds = new Set(wishes.map(w => w.id));
+            firstLoad = false;
+          }, () => setLiveStatus('err', 'Rules Blocked'));
       }
 
-      async function switchOrCreateEvent(newEventName) {
-        const cleanName = (newEventName || '').trim() || 'Baby Sofia';
+      async function switchOrCreateEvent(newName) {
+        const cleanName = (newName || '').trim() || 'Baby Sofia';
         const nextSlug = slugifyEventName(cleanName);
-        const changedEvent = nextSlug !== currentSlug;
+        const changed = nextSlug !== currentSlug;
 
-        eventLabel.textContent = cleanName;
-
+        eventNameEl.textContent = cleanName;
         try {
           const batch = db.batch();
           batch.set(ACTIVE_DOC, {
@@ -459,27 +763,27 @@
 
           await batch.commit();
 
-          if (changedEvent) {
-            bindLanterns(nextSlug);
-            showToast(`✨ Bagong collection: kaapps_lantern_events/${nextSlug}`);
+          if (changed) {
+            bindLanternListeners(nextSlug);
+            showToast(`✨ Bucket: kaapps_lantern_events/${nextSlug}`);
           } else {
             showToast(`✅ Event name updated: ${cleanName}`);
           }
-        } catch (e) {
-          console.error(e);
+        } catch (err) {
+          console.error(err);
           showToast('Hindi na-save ang event — i-check ang Firestore rules.');
         }
       }
 
       function attachEventEditor() {
-        eventLabel.addEventListener('click', () => {
-          const current = eventLabel.textContent.trim();
+        eventNameEl.addEventListener('click', () => {
+          const current = eventNameEl.textContent.trim();
           const input = document.createElement('input');
           input.type = 'text';
           input.value = current;
           input.maxLength = 32;
-          input.style.cssText = 'font:inherit; color:#4a2414; font-weight:700; text-align:center; border:1.5px solid #ffd89b; border-radius:8px; padding:0 8px; background:#fffaf3; width:200px; outline:none;';
-          eventLabel.replaceWith(input);
+          input.className = 'rounded px-2 py-0.5 text-slate-900 bg-amber-100 text-xs font-semibold outline-none';
+          eventNameEl.replaceWith(input);
           input.focus();
           input.select();
 
@@ -488,7 +792,7 @@
             if (committed) return;
             committed = true;
             const val = input.value.trim() || 'Baby Sofia';
-            input.replaceWith(eventLabel);
+            input.replaceWith(eventNameEl);
             await switchOrCreateEvent(val);
           };
           input.addEventListener('blur', commit);
@@ -496,7 +800,7 @@
             if (e.key === 'Enter') commit();
             if (e.key === 'Escape') {
               committed = true;
-              input.replaceWith(eventLabel);
+              input.replaceWith(eventNameEl);
             }
           });
         });
@@ -506,60 +810,176 @@
       ACTIVE_DOC.onSnapshot((doc) => {
         const slug = (doc.exists && doc.data().activeSlug) || 'baby-sofia';
         const name = (doc.exists && doc.data().eventName) || 'Baby Sofia';
-        eventLabel.textContent = name;
+        eventNameEl.textContent = name;
         if (slug !== currentSlug || !unsubLanterns) {
-          bindLanterns(slug);
+          bindLanternListeners(slug);
         }
-      }, () => bindLanterns('baby-sofia'));
+      }, () => bindLanternListeners('baby-sofia'));
 
-      const launchModal = document.getElementById('launchModal');
-      const readerModal = document.getElementById('readerModal');
-      document.getElementById('openLaunchBtn').addEventListener('click', () => launchModal.classList.add('open'));
-      document.getElementById('closeLaunchBtn').addEventListener('click', () => launchModal.classList.remove('open'));
-      document.getElementById('closeReaderBtn').addEventListener('click', () => readerModal.classList.remove('open'));
+      function downloadKeepsake() {
+        const eventTitle = eventNameEl.textContent.trim();
+        const cardsHtml = wishes.map(w => `
+          <div class="card">
+            <p class="msg">“${escapeHtml(w.message || '')}”</p>
+            <div class="sender">— ${escapeHtml(w.sender || 'Guest')}</div>
+            ${w.tag ? `<div class="tag">${escapeHtml(w.tag)}</div>` : ''}
+          </div>
+        `).join('');
 
-      document.getElementById('lanternForm').addEventListener('submit', async (e) => {
+        const doc = `<!DOCTYPE html><html lang="en"><head><meta charset="UTF-8" /><title>Sky Lantern Keepsake - ${escapeHtml(eventTitle)}</title><style>body{font-family:Georgia,serif;background:#fdf8f5;color:#3d2c3e;margin:0;padding:40px 24px}.wrap{max-width:900px;margin:0 auto}h1{text-align:center;font-size:38px;margin-bottom:6px;color:#5b3a59}.sub{text-align:center;font-family:system-ui,sans-serif;color:#8c6b7a;margin-bottom:36px;font-size:14px}.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:18px}.card{background:#fff;border:1px solid #f0dce3;border-radius:16px;padding:22px}.msg{font-size:18px;font-style:italic;line-height:1.45;margin:0 0 14px}.sender{font-family:system-ui,sans-serif;font-weight:700;font-size:14px;color:#7a4b63}.tag{font-family:system-ui,sans-serif;font-size:11px;text-transform:uppercase;letter-spacing:.08em;color:#a38291;margin-top:2px}</style></head><body><div class="wrap"><h1>Sky Lantern Wishes — ${escapeHtml(eventTitle)}</h1><div class="sub">Keepsake Album &bull; ${wishes.length} Lanterns</div><div class="grid">${cardsHtml}</div></div></body></html>`;
+        const blob = new Blob([doc], { type: 'text/html;charset=utf-8' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `Sky-Lantern-${eventTitle.replace(/\s+/g, '-')}-Keepsake.html`;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        URL.revokeObjectURL(url);
+        showToast('💾 Keepsake downloaded!');
+      }
+
+      let qrGenerated = false;
+      function openQrModal() {
+        const currentUrl = window.location.href;
+        document.getElementById('qrUrlText').textContent = currentUrl;
+        if (!qrGenerated && typeof QRCode !== 'undefined') {
+          const container = document.getElementById('qrcode');
+          container.innerHTML = '';
+          new QRCode(container, {
+            text: currentUrl,
+            width: 190,
+            height: 190,
+            colorDark: '#2f2447',
+            colorLight: '#ffffff',
+            correctLevel: QRCode.CorrectLevel.H
+          });
+          qrGenerated = true;
+        }
+        openModal('qrModal');
+      }
+
+      const wishForm = document.getElementById('wishForm');
+      const wishMessageInput = document.getElementById('wishMessage');
+      const charCountEl = document.getElementById('charCount');
+
+      wishMessageInput.addEventListener('input', () => {
+        charCountEl.textContent = wishMessageInput.value.length;
+      });
+
+      wishForm.addEventListener('submit', async (e) => {
         e.preventDefault();
-        const sender = document.getElementById('senderInput').value.trim();
-        const message = document.getElementById('messageInput').value.trim();
+        const sender = document.getElementById('senderName').value.trim();
+        const tag = document.getElementById('senderTag').value.trim();
+        const message = wishMessageInput.value.trim();
         if (!sender || !message) return;
-        await lanternsColForSlug(currentSlug).add({
-          sender,
-          message,
-          createdAt: firebase.firestore.FieldValue.serverTimestamp()
-        });
-        e.target.reset();
-        launchModal.classList.remove('open');
+
+        try {
+          await lanternsColForSlug(currentSlug).add({
+            sender,
+            tag,
+            message,
+            createdAt: firebase.firestore.FieldValue.serverTimestamp()
+          });
+          wishForm.reset();
+          charCountEl.textContent = '0';
+          closeModal('addWishModal');
+        } catch (err) {
+          console.error(err);
+          showToast('Hindi naipadala — i-check ang Firestore rules.');
+        }
+      });
+
+      document.getElementById('clearLanternsBtn').addEventListener('click', async () => {
+        if (!confirm(`Delete all lanterns in kaapps_lantern_events/${currentSlug}?`)) return;
+        const snap = await lanternsColForSlug(currentSlug).get();
+        const batch = db.batch();
+        snap.forEach(doc => batch.delete(doc.ref));
+        await batch.commit();
+        showToast('🧹 Bucket cleared.');
+      });
+
+      document.getElementById('openAddWishBtn').addEventListener('click', () => openModal('addWishModal'));
+      document.getElementById('openQrBtn').addEventListener('click', openQrModal);
+      document.getElementById('viewAllBtn').addEventListener('click', () => { renderAllWishesGrid(); openModal('allWishesModal'); });
+      document.getElementById('downloadKeepsakeBtn').addEventListener('click', downloadKeepsake);
+      document.getElementById('downloadFromModalBtn').addEventListener('click', downloadKeepsake);
+
+      document.getElementById('toggleThemeBtn').addEventListener('click', () => {
+        currentTheme = currentTheme === 'lanterns' ? 'balloons' : 'lanterns';
+        try { localStorage.setItem(THEME_KEY, currentTheme); } catch (e) {}
+        updateThemeUI();
+        renderFloatingStage();
+        showToast(currentTheme === 'lanterns' ? '🏮 Sky Lanterns theme' : '🎈 Pastel Balloons theme');
+      });
+
+      document.getElementById('fullscreenBtn').addEventListener('click', () => {
+        if (!document.fullscreenElement) document.documentElement.requestFullscreen?.().catch(() => {});
+        else document.exitFullscreen?.().catch(() => {});
+      });
+
+      document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape') ['addWishModal', 'readWishModal', 'qrModal', 'allWishesModal'].forEach(closeModal);
       });
 
       const canvas = document.getElementById('skyCanvas');
       const ctx = canvas.getContext('2d');
       let stars = [];
-      function resize() {
+      let bokehs = [];
+
+      function resizeCanvas() {
         canvas.width = window.innerWidth;
         canvas.height = window.innerHeight;
-        stars = Array.from({ length: 45 }, () => ({
+        initParticles();
+      }
+
+      function initParticles() {
+        const area = canvas.width * canvas.height;
+        const starCount = Math.min(130, Math.floor(area / 9500));
+        stars = Array.from({ length: starCount }, () => ({
           x: Math.random() * canvas.width,
-          y: Math.random() * canvas.height * 0.72,
-          r: 0.8 + Math.random() * 1.8,
-          phase: Math.random() * Math.PI * 2
+          y: Math.random() * canvas.height * 0.85,
+          r: 0.7 + Math.random() * 1.8,
+          phase: Math.random() * Math.PI * 2,
+          speed: 0.008 + Math.random() * 0.018
+        }));
+
+        bokehs = Array.from({ length: 18 }, () => ({
+          x: Math.random() * canvas.width,
+          y: Math.random() * canvas.height,
+          r: 22 + Math.random() * 48,
+          vy: -0.08 - Math.random() * 0.16,
+          vx: (Math.random() - 0.5) * 0.1,
+          color: Math.random() > 0.5 ? 'rgba(255, 224, 185, 0.045)' : 'rgba(244, 188, 220, 0.04)'
         }));
       }
-      function draw() {
+
+      function animateSky() {
         ctx.clearRect(0, 0, canvas.width, canvas.height);
         for (const s of stars) {
-          s.phase += 0.03;
-          const a = 0.25 + (Math.sin(s.phase) * 0.5 + 0.5) * 0.65;
+          s.phase += s.speed;
+          const alpha = 0.25 + (Math.sin(s.phase) * 0.5 + 0.5) * 0.72;
           ctx.beginPath();
           ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
-          ctx.fillStyle = `rgba(255, 248, 220, ${a.toFixed(2)})`;
+          ctx.fillStyle = `rgba(255, 248, 230, ${alpha.toFixed(3)})`;
           ctx.fill();
         }
-        requestAnimationFrame(draw);
+        for (const b of bokehs) {
+          b.x += b.vx; b.y += b.vy;
+          if (b.y + b.r < 0) b.y = canvas.height + b.r;
+          if (b.x + b.r < 0) b.x = canvas.width + b.r;
+          if (b.x - b.r > canvas.width) b.x = -b.r;
+          ctx.beginPath(); ctx.arc(b.x, b.y, b.r, 0, Math.PI * 2);
+          ctx.fillStyle = b.color; ctx.fill();
+        }
+        requestAnimationFrame(animateSky);
       }
-      window.addEventListener('resize', resize);
-      resize();
-      draw();
+
+      window.addEventListener('resize', resizeCanvas);
+      window.onload = function () {
+        resizeCanvas();
+        animateSky();
+      };
     })();
   </script>
 </body>
