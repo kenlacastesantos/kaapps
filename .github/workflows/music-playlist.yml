@@ -1,0 +1,32 @@
+name: Update Music Playlist
+on:
+  push:
+    paths:
+      - 'ksapps/tree/music/**'
+      - '!ksapps/tree/music/playlist.json'
+
+permissions:
+  contents: write
+
+jobs:
+  build-playlist:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Generate playlist.json
+        run: |
+          node -e '
+            const fs = require("fs");
+            const dir = "ksapps/tree/music";
+            const exts = [".mp3", ".ogg", ".wav", ".m4a"];
+            const files = fs.readdirSync(dir)
+              .filter(f => exts.some(e => f.toLowerCase().endsWith(e)))
+              .sort((a, b) => a.localeCompare(b));
+            fs.writeFileSync(`${dir}/playlist.json`, JSON.stringify(files, null, 2) + "\n");
+          '
+      - name: Commit if changed
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add ksapps/tree/music/playlist.json
+          git diff --staged --quiet || (git commit -m "chore: update music playlist" && git push)
