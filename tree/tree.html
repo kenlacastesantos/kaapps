@@ -959,8 +959,14 @@
 
       firebase.initializeApp(firebaseConfig);
       const db = firebase.firestore();
-      const WISHES_COL = db.collection('binyag_wishes');
-      const SETTINGS_DOC = db.collection('binyag_settings').doc('main');
+
+      // Hiwalay na Firestore collection para sa kaapps.vercel.app
+      // Structure:
+      //   kaapps_events/_active -> { activeSlug, babyName, updatedAt }
+      //   kaapps_events/{slug}/meta/main -> { babyName }
+      //   kaapps_events/{slug}/wishes/{wishId}
+      const EVENTS_COL = db.collection('kaapps_events');
+      const ACTIVE_DOC = EVENTS_COL.doc('_active');
 
       const params = new URLSearchParams(window.location.search);
       const isGuest = params.get('mode') === 'guest';
@@ -974,6 +980,10 @@
         { left: 25, top: 41, str: 30 }, { left: 38, top: 36, str: 28 }, { left: 75, top: 37, str: 26 },
         { left: 52, top: 38, str: 22 }
       ];
+
+      let currentSlug = 'baby-sofia';
+      let unsubMeta = null;
+      let unsubWishes = null;
 
       let wishes = [];
       let knownIds = new Set();
@@ -989,6 +999,101 @@
       const toastEl = document.getElementById('toast');
       const liveDot = document.getElementById('liveDot');
       const liveText = document.getElementById('liveText');
+
+      function slugifyEventName(name) {
+        const cleaned = String(name || '')
+          .toLowerCase()
+          .trim()
+          .replace(/[^a-z0-9]+/g, '-')
+          .replace(/^-+|-+$/g, '');
+        return cleaned || 'event-default';
+      }
+
+      function wishesColForSlug(slug) {
+        return EVENTS_COL.doc(slug).collection('wishes');
+      }
+
+      function metaDocForSlug(slug) {
+        return EVENTS_COL.doc(slug).collection('meta').doc('main');
+      }
+
+      function bindEventListeners(slug) {
+        currentSlug = slug;
+        firstLoad = true;
+        knownIds = new Set();
+
+        if (unsubMeta) unsubMeta();
+        if (unsubWishes) unsubWishes();
+
+        unsubMeta = metaDocForSlug(slug).onSnapshot((doc) => {
+          if (doc.exists && doc.data().babyName) {
+            babyNameEl.textContent = doc.data().babyName;
+            guestBabyNameEl.textContent = doc.data().babyName;
+          }
+        }, () => {});
+
+        unsubWishes = wishesColForSlug(slug).orderBy('createdAt', 'asc').onSnapshot((snap) => {
+          setLiveStatus('live', `Live: ${slug}`);
+          const next = [];
+          let latestNew = null;
+          snap.forEach(doc => {
+            const data = { id: doc.id, ...doc.data() };
+            next.push(data);
+            if (!firstLoad && !knownIds.has(doc.id)) latestNew = data;
+          });
+          wishes = next;
+          updateCount();
+          renderTreeOrnaments(latestNew ? latestNew.id : null);
+          renderAlbum();
+          if (latestNew) {
+            playChime();
+            showToast(`🌸 Wish mula kay ${latestNew.sender} ay nakasabit na sa tree!`);
+          }
+          knownIds = new Set(wishes.map(w => w.id));
+          firstLoad = false;
+        }, () => setLiveStatus('err', 'Rules Blocked'));
+      }
+
+      async function switchOrCreateEvent(newBabyName) {
+        const cleanName = (newBabyName || '').trim() || 'Baby Sofia';
+        const nextSlug = slugifyEventName(cleanName);
+        const changedEvent = nextSlug !== currentSlug;
+
+        babyNameEl.textContent = cleanName;
+        guestBabyNameEl.textContent = cleanName;
+
+        try {
+          const batch = db.batch();
+          batch.set(ACTIVE_DOC, {
+            activeSlug: nextSlug,
+            babyName: cleanName,
+            updatedAt: firebase.firestore.FieldValue.serverTimestamp()
+          }, { merge: true });
+
+          batch.set(EVENTS_COL.doc(nextSlug), {
+            babyName: cleanName,
+            slug: nextSlug,
+            updatedAt: firebase.firestore.FieldValue.serverTimestamp()
+          }, { merge: true });
+
+          batch.set(metaDocForSlug(nextSlug), {
+            babyName: cleanName,
+            updatedAt: firebase.firestore.FieldValue.serverTimestamp()
+          }, { merge: true });
+
+          await batch.commit();
+
+          if (changedEvent) {
+            bindEventListeners(nextSlug);
+            showToast(`✨ Bagong collection: kaapps_events/${nextSlug}`);
+          } else {
+            showToast(`✅ Event name updated: ${cleanName}`);
+          }
+        } catch (e) {
+          console.error(e);
+          showToast('Hindi na-save ang event — i-check ang Firestore rules.');
+        }
+      }
 
       // --- Background Music Player (./music/playlist.json) ---
       const MUSIC_BASE = './music/';
@@ -1098,17 +1203,21 @@
         input.focus();
         input.select();
 
+        let committed = false;
         const commit = async () => {
+          if (committed) return;
+          committed = true;
           const val = input.value.trim() || 'Baby Sofia';
-          babyNameEl.textContent = val;
-          guestBabyNameEl.textContent = val;
           input.replaceWith(babyNameEl);
-          try { await SETTINGS_DOC.set({ babyName: val }, { merge: true }); } catch (e) {}
+          await switchOrCreateEvent(val);
         };
         input.addEventListener('blur', commit);
         input.addEventListener('keydown', (e) => {
           if (e.key === 'Enter') commit();
-          if (e.key === 'Escape') input.replaceWith(babyNameEl);
+          if (e.key === 'Escape') {
+            committed = true;
+            input.replaceWith(babyNameEl);
+          }
         });
       });
 
@@ -1235,7 +1344,7 @@
         if (!id) return;
         if (!confirm(`Delete wish mula kay ${sender}?`)) return;
         try {
-          await WISHES_COL.doc(id).delete();
+          await wishesColForSlug(currentSlug).doc(id).delete();
           if (activeReaderId === id) {
             activeReaderId = null;
             closeModal('readWishModal');
@@ -1299,7 +1408,7 @@
         const role = document.getElementById('senderRole').value;
         const message = document.getElementById('wishMessage').value.trim();
         if (!sender || !message) return;
-        await WISHES_COL.add({
+        await wishesColForSlug(currentSlug).add({
           sender, role, style: selectedStyle, message,
           createdAt: firebase.firestore.FieldValue.serverTimestamp()
         });
@@ -1313,7 +1422,7 @@
         const role = document.getElementById('gSenderRole').value;
         const message = document.getElementById('gWishMessage').value.trim();
         if (!sender || !message) return;
-        await WISHES_COL.add({
+        await wishesColForSlug(currentSlug).add({
           sender, role, style: guestStyle, message,
           createdAt: firebase.firestore.FieldValue.serverTimestamp()
         });
@@ -1373,8 +1482,8 @@
       document.getElementById('albumSaveBtn').addEventListener('click', saveKeepsake);
 
       document.getElementById('clearDemoBtn').addEventListener('click', async () => {
-        if (!confirm('Delete all wishes in Firestore?')) return;
-        const snap = await WISHES_COL.get();
+        if (!confirm(`Delete all wishes in kaapps_events/${currentSlug}?`)) return;
+        const snap = await wishesColForSlug(currentSlug).get();
         const batch = db.batch();
         snap.forEach(doc => batch.delete(doc.ref));
         await batch.commit();
@@ -1390,33 +1499,16 @@
         if (e.key === 'Escape') ['addWishModal', 'readWishModal', 'albumModal', 'qrModal'].forEach(closeModal);
       });
 
-      SETTINGS_DOC.onSnapshot((doc) => {
-        if (doc.exists && doc.data().babyName) {
-          babyNameEl.textContent = doc.data().babyName;
-          guestBabyNameEl.textContent = doc.data().babyName;
+      // Listen to active event pointer inside kaapps_events
+      ACTIVE_DOC.onSnapshot((doc) => {
+        const slug = (doc.exists && doc.data().activeSlug) ? doc.data().activeSlug : 'baby-sofia';
+        const name = (doc.exists && doc.data().babyName) ? doc.data().babyName : 'Baby Sofia';
+        babyNameEl.textContent = name;
+        guestBabyNameEl.textContent = name;
+        if (slug !== currentSlug || !unsubWishes) {
+          bindEventListeners(slug);
         }
-      }, () => {});
-
-      WISHES_COL.orderBy('createdAt', 'asc').onSnapshot((snap) => {
-        setLiveStatus('live', 'Live Synced');
-        const next = [];
-        let latestNew = null;
-        snap.forEach(doc => {
-          const data = { id: doc.id, ...doc.data() };
-          next.push(data);
-          if (!firstLoad && !knownIds.has(doc.id)) latestNew = data;
-        });
-        wishes = next;
-        updateCount();
-        renderTreeOrnaments(latestNew ? latestNew.id : null);
-        renderAlbum();
-        if (latestNew) {
-          playChime();
-          showToast(`🌸 Wish mula kay ${latestNew.sender} ay nakasabit na sa tree!`);
-        }
-        knownIds = new Set(wishes.map(w => w.id));
-        firstLoad = false;
-      }, () => setLiveStatus('err', 'Rules Blocked'));
+      }, () => bindEventListeners('baby-sofia'));
 
       const canvas = document.getElementById('ambientCanvas');
       const ctx = canvas.getContext('2d');
